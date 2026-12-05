@@ -12,8 +12,10 @@ Materializa en una sola interfaz los canales del Modelo de Sistema Viable del GO
 """
 
 from dataclasses import asdict
-from typing import Any, Dict, Optional
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, Optional, Tuple
 import os
+import time
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -37,8 +39,27 @@ from sentinelnutri.infrastructure.persistence import (
 )
 from sentinelnutri.infrastructure.scrapers import MultiSourceScraperOrchestrator
 
-_EVAL_METRICS_CACHE: Dict[str, Dict[str, Any]] = {}
-_PARRA_LUNA_CACHE: Dict[str, Dict[str, Any]] = {}
+DASHBOARD_CACHE_TTL_SECONDS: float = 300.0
+_EVAL_METRICS_CACHE: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+_PARRA_LUNA_CACHE: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+
+
+def clear_dashboard_caches() -> None:
+    """Invalida manualmente las cachés en memoria (CV-5 y Parra Luna) para recargar desde PostgreSQL."""
+    _EVAL_METRICS_CACHE.clear()
+    _PARRA_LUNA_CACHE.clear()
+
+
+def render_refresh_sidebar() -> None:
+    """Muestra en la barra lateral el control de refresco inmediato y la hora de consulta (UTC-5 Lima)."""
+    lima_now = datetime.now(timezone(timedelta(hours=-5))).strftime("%Y-%m-%d %H:%M:%S")
+    with st.sidebar:
+        st.divider()
+        st.caption(f"Última lectura BD (Lima): `{lima_now}`")
+        st.caption("Caché CV-5 / Parra Luna: TTL automático de 5 min.")
+        if st.button("🔄 Actualizar datos ahora", use_container_width=True):
+            clear_dashboard_caches()
+            st.rerun()
 
 
 def init_services(database_url: Optional[str] = None):
@@ -64,21 +85,27 @@ def get_cached_evaluation_metrics(
     repo: SqlAlchemyRepository,
     predictor: CatBoostShapPredictor,
     cache_key: str = "default",
+    ttl_seconds: float = DASHBOARD_CACHE_TTL_SECONDS,
 ) -> Dict[str, Any]:
-    """Obtiene y almacena en caché las métricas de validación cruzada para evitar recálculo en cada render."""
-    if cache_key not in _EVAL_METRICS_CACHE:
+    """Obtiene y almacena en caché con TTL las métricas de validación cruzada."""
+    now = time.monotonic()
+    cached = _EVAL_METRICS_CACHE.get(cache_key)
+    if cached is None or (now - cached[0]) >= ttl_seconds:
         series = repo.get_historical_series(anio_inicio=2014, anio_fin=2024)
-        _EVAL_METRICS_CACHE[cache_key] = predictor.train_and_evaluate(series)
-    return _EVAL_METRICS_CACHE[cache_key]
+        _EVAL_METRICS_CACHE[cache_key] = (now, predictor.train_and_evaluate(series))
+    return _EVAL_METRICS_CACHE[cache_key][1]
 
 
 def get_cached_parra_luna_bundle(
     repo: SqlAlchemyRepository,
     tool3: Tool3PredecirRiesgoUseCase,
     cache_key: str = "default",
+    ttl_seconds: float = DASHBOARD_CACHE_TTL_SECONDS,
 ) -> Dict[str, Any]:
-    """Calcula y almacena en caché el resumen axiológico de Parra Luna (1 100 filas) y los objetos 2024."""
-    if cache_key not in _PARRA_LUNA_CACHE:
+    """Calcula y almacena en caché con TTL el resumen axiológico de Parra Luna (1 100 filas)."""
+    now = time.monotonic()
+    cached = _PARRA_LUNA_CACHE.get(cache_key)
+    if cached is None or (now - cached[0]) >= ttl_seconds:
         series = repo.get_historical_series(anio_inicio=2014, anio_fin=2024)
         preds = repo.get_latest_predictions()
         if not preds:
@@ -89,12 +116,15 @@ def get_cached_parra_luna_bundle(
         summary = summarize_parra_luna_panel(rows, s5_ubigeos=s5_ubigeos)
         scores_all_objs = compute_parra_luna_scores(rows, reference_rows=rows)
         score_obj_2024_by_ubigeo = {s.ubigeo: s for s in scores_all_objs if s.anio == 2024}
-        _PARRA_LUNA_CACHE[cache_key] = {
-            "summary": summary,
-            "s5_ubigeos": s5_ubigeos,
-            "score_obj_2024_by_ubigeo": score_obj_2024_by_ubigeo,
-        }
-    return _PARRA_LUNA_CACHE[cache_key]
+        _PARRA_LUNA_CACHE[cache_key] = (
+            now,
+            {
+                "summary": summary,
+                "s5_ubigeos": s5_ubigeos,
+                "score_obj_2024_by_ubigeo": score_obj_2024_by_ubigeo,
+            },
+        )
+    return _PARRA_LUNA_CACHE[cache_key][1]
 
 
 def build_dashboard_rooms_snapshot(database_url: Optional[str] = None) -> Dict[str, Any]:
@@ -130,6 +160,7 @@ def main() -> None:
         layout="wide",
     )
     repo, predictor, tool1, tool3, tool4, tool5, tool6 = init_services()
+    render_refresh_sidebar()
 
     st.title("🛡️ SentinelNutri-HVC: Sistema Inteligente de Alerta Temprana para el Sistema 4 del MSV")
     st.caption(

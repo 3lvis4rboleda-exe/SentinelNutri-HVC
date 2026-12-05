@@ -8,10 +8,12 @@ import streamlit as st
 from sentinelnutri.interfaces.dashboard.app import (
     get_cached_evaluation_metrics,
     init_services,
+    render_refresh_sidebar,
 )
 
 st.set_page_config(page_title="Canal Algedónico S5 y Gobernanza | SentinelNutri-HVC", page_icon="🚨", layout="wide")
 repo, predictor, _, _, _, _, _ = init_services()
+render_refresh_sidebar()
 
 st.header("🚨 Canal Algedónico Automatizado (S1/S4 → S5) y Marco de Gobernanza (ODS 2, 3 y 6)")
 metrics = get_cached_evaluation_metrics(repo, predictor)

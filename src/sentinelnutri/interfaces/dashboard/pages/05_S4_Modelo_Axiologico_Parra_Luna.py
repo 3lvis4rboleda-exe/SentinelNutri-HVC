@@ -14,6 +14,7 @@ from sentinelnutri.domain.rules.parra_luna_axiological import (
 from sentinelnutri.interfaces.dashboard.app import (
     get_cached_parra_luna_bundle,
     init_services,
+    render_refresh_sidebar,
 )
 
 st.set_page_config(
@@ -22,6 +23,7 @@ st.set_page_config(
     layout="wide",
 )
 repo, _, _, tool3, _, _, _ = init_services()
+render_refresh_sidebar()
 
 st.header("📐 Sala 5 · Modelo Axiológico de Parra Luna (PRVU, ISDH-HVC = Y / X y Regla Fija 4)")
 st.caption(

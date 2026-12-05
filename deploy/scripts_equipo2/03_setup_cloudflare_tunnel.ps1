@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Configuración y despliegue automatizado de Cloudflare Tunnel en el Equipo 2 (Windows 10).
 .DESCRIPTION
@@ -46,14 +46,17 @@ if ($QuickTunnel) {
         tunnel --no-autoupdate --url http://n8n:5678 | Out-Null
 
     $publicUrl = $null
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
     for ($i = 0; $i -lt 20; $i++) {
         Start-Sleep -Seconds 1
-        $logs = docker logs sentinelnutri_quick_tunnel 2>&1 | Out-String
+        $logs = (cmd /c "docker logs sentinelnutri_quick_tunnel 2>&1") | Out-String
         if ($logs -match 'https://[a-z0-9-]+\.trycloudflare\.com') {
             $publicUrl = $Matches[0]
             break
         }
     }
+    $ErrorActionPreference = $prevEap
 
     if (-not $publicUrl) {
         Write-Error "No se pudo obtener la URL *.trycloudflare.com en 20 s. Revise: docker logs sentinelnutri_quick_tunnel"
@@ -73,7 +76,11 @@ if ($QuickTunnel) {
         Set-Content -Path $EnvFile -Value $content -NoNewline
         Write-Host "[OK] Sincronizado $targetLine en $EnvFile" -ForegroundColor Green
 
+        $prevEap2 = $ErrorActionPreference
+        $ErrorActionPreference = "Continue"
         docker compose -p sentinelnutri -f $ComposeFile --env-file $EnvFile up -d --no-deps --force-recreate n8n
+        $ErrorActionPreference = $prevEap2
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         Write-Host "[OK] Servicio n8n recreado únicamente con la nueva URL pública de webhooks HITL." -ForegroundColor Green
     }
     exit 0

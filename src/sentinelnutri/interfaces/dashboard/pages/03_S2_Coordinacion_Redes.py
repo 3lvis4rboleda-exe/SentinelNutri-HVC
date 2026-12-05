@@ -4,10 +4,11 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import streamlit as st
 
-from sentinelnutri.interfaces.dashboard.app import init_services
+from sentinelnutri.interfaces.dashboard.app import init_services, render_refresh_sidebar
 
 st.set_page_config(page_title="Coordinación S2 | SentinelNutri-HVC", page_icon="🤝", layout="wide")
 repo, _, _, _, _, _, _ = init_services()
+render_refresh_sidebar()
 
 st.header("🤝 Soporte a S2 (Coordinación): Las 7 Redes de Salud Provinciales y PEI 2020–2027")
 st.caption("Evolución multianual 2014–2024, relación ejecución presupuestal PAN 0001 (MEF) vs. DCI y recomendaciones sectoriales.")

@@ -8,10 +8,12 @@ import streamlit as st
 from sentinelnutri.interfaces.dashboard.app import (
     get_cached_evaluation_metrics,
     init_services,
+    render_refresh_sidebar,
 )
 
 st.set_page_config(page_title="Auditoría S3* SHAP | SentinelNutri-HVC", page_icon="🔍", layout="wide")
 repo, predictor, _, _, tool4, _, _ = init_services()
+render_refresh_sidebar()
 
 st.header("🔍 Soporte a S3* (Auditoría): Explicabilidad XAI mediante Valores SHAP")
 st.caption("Descomposición local por distrito y ranking global de determinantes estructurales de la DCI en Huancavelica.")

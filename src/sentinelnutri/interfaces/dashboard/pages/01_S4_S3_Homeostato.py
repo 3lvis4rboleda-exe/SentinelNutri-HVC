@@ -5,10 +5,11 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from sentinelnutri.interfaces.dashboard.app import init_services
+from sentinelnutri.interfaces.dashboard.app import init_services, render_refresh_sidebar
 
 st.set_page_config(page_title="Homeostato S3-S4 | SentinelNutri-HVC", page_icon="📊", layout="wide")
 repo, _, _, tool3, _, _, _ = init_services()
+render_refresh_sidebar()
 
 st.header("📊 Homeostato S3–S4: Estado Actual (S3) vs. Proyecciones del Sistema 4")
 st.caption("Comparativa territorial de los 100 distritos de las 7 provincias de Huancavelica y umbral algedónico (25,0 %).")
