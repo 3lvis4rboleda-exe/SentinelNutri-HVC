@@ -41,6 +41,7 @@ from tests.unit.test_adversarial_red_team import (
 )
 from tests.unit.test_parra_luna_axiological import (
     test_axiological_governance_rules_and_audit_api,
+    test_mlops_retraining_periodic_and_user_triggered,
     test_parra_luna_prvu_selection_and_isdh_hvc_bounds,
 )
 from sentinelnutri.domain.rules.privacy_guard import (
@@ -86,6 +87,7 @@ def main() -> None:
         ("Red-Team QA 8: Integridad de artefactos exportados (1 100 filas, OEI/ODS, AUC>=0.90 y 300 DPI)", test_red_team_8_exported_artifacts_and_figures_integrity),
         ("Modelo Axiológico Parra Luna: Selección PRVU (6 dim.), ISDH-HVC (T=Y/X) y Figura 5", test_parra_luna_prvu_selection_and_isdh_hvc_bounds),
         ("Regla Fija 4 y Gobernanza: Equilibrio Axiológico, Espejismo Asistencial, SHA-256 y /governance/audit", test_axiological_governance_rules_and_audit_api),
+        ("MLOps Reentrenamiento Automático y por Usuario: /model/retrain, compuerta AUC>=0.90 y flujo n8n 03", test_mlops_retraining_periodic_and_user_triggered),
     ]
 
     for name, fn in tests:

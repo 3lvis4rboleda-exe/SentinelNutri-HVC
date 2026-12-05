@@ -24,6 +24,7 @@ from sentinelnutri.application import (
     Tool6NotificarUseCase,
 )
 from sentinelnutri.application.export_artifacts_service import export_all_equipo1_artifacts
+from sentinelnutri.application.retrain_model_service import RetrainModelUseCase
 from sentinelnutri.config import detect_current_node
 from sentinelnutri.domain.rules.fixed_thresholds import ALGEDONIC_DCI_THRESHOLD_PCT
 from sentinelnutri.domain.rules.parra_luna_axiological import summarize_parra_luna_panel
@@ -172,11 +173,31 @@ def run_audit_governance() -> int:
     return 0
 
 
+def run_retrain_model() -> int:
+    """Ejecuta el reentrenamiento del motor CatBoost con compuerta AUC >= 0,90 y auditoría SHA-256."""
+    _, session_factory = create_db_engine_and_session()
+    repo = SqlAlchemyRepository(session_factory)
+    scraper = MultiSourceScraperOrchestrator(repository=repo)
+    predictor = CatBoostShapPredictor()
+    tool1 = Tool1ExtraerFuentesUseCase(repo, scraper)
+    if not repo.get_historical_series(anio_inicio=2014, anio_fin=2030):
+        tool1.execute(mode="backfill", start_year=2014, end_year=2024, force_rebuild=True)
+    retrainer = RetrainModelUseCase(repository=repo, predictor=predictor)
+    result = retrainer.execute(
+        triggered_by="CLI Admin (sentinelnutri.cli retrain-model)",
+        trigger_source="CLI",
+        min_auc_threshold=0.90,
+        refresh_predictions=True,
+    )
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="CLI de SentinelNutri-HVC")
     parser.add_argument(
         "command",
-        choices=["whoami", "verify-env", "bootstrap", "export-artifacts", "audit-governance"],
+        choices=["whoami", "verify-env", "bootstrap", "export-artifacts", "audit-governance", "retrain-model"],
         help="Comando a ejecutar",
     )
     parser.add_argument("--env", default="dev", help="Entorno de ejecución")
@@ -194,6 +215,8 @@ def main() -> None:
         sys.exit(0)
     if args.command == "audit-governance":
         sys.exit(run_audit_governance())
+    if args.command == "retrain-model":
+        sys.exit(run_retrain_model())
 
 
 if __name__ == "__main__":

@@ -20,12 +20,12 @@
 ## Estado Global de Avance
 
 - [x] **Cimientos de Arquitectura Clean / Hexagonal y Monorepo** (`[EQUIPO 1]` — **Completado**)
-- [x] **Implementación de las 4 Reglas Fijas (incluyendo Regla Fija 4 de Equilibrio Axiológico Parra Luna) y Guardarraíl Ley N.º 29733** (`[EQUIPO 1 / EQUIPO 2]` — **Completado, blindado con Red-Team QA Fases 1–6 y testeado 24/24**)
+- [x] **Implementación de las 4 Reglas Fijas (incluyendo Regla Fija 4 de Equilibrio Axiológico Parra Luna), Reentrenamiento MLOps Automático/Usuario y Guardarraíl Ley N.º 29733** (`[EQUIPO 1 / EQUIPO 2]` — **Completado, blindado con Red-Team QA Fases 1–6 y testeado 25/25**)
 - [x] **Esqueleto funcional de las 6 Herramientas del Agente Supervisor en FastAPI** (`[EQUIPO 1]` — **Completado**)
 - [x] **Catálogo de 100 distritos + 6 Scrapers + Exportación CSV/JSON y 4 Figuras XAI (300 DPI)** (`[EQUIPO 1]` — **Completado**)
 - [x] **Fase 3 (Semana 4): Ejecución de los 3 notebooks en Google Colab y modelo `.cbm` integrado** (`[EQUIPO 1 -> COLAB]` — **Completado**)
 - [x] **Fase 1 y 2 (Semanas 2–3):** Aprovisionamiento del servidor local (`[EQUIPO 2]`: SSD + HDD 1 TB + Ollama GTX 1050 + PostgreSQL 16 + Backfill 1 100 registros — **Completado**).
-- [x] **Fase 4 (Semana 5):** `n8n` (`:5678`) desplegado con cuenta `3lvisarboleda7@gmail.com`, 2 workflows importados (`ofxz76BJS918zdeq` y `27ZPF1SbAx1tCSxv`), credenciales Gemini y Telegram activadas y operativas en vivo (`[EQUIPO 2]` — **Completado al 100%**).
+- [x] **Fase 4 (Semana 5):** `n8n` (`:5678`) desplegado con cuenta `3lvisarboleda7@gmail.com`, **3 workflows importados en vivo** (`ofxz76BJS918zdeq`, `27ZPF1SbAx1tCSxv` y `opYRBODxHhpn9R7J` — `25` nodos reales), credenciales Gemini y Telegram activadas y operativas en vivo (`[EQUIPO 2]` — **Completado al 100%**).
 - [x] **Fase 5 (Semana 6):** Dashboard Streamlit (`:8501`) y API FastAPI (`:8000`) 100% encapsulados en Docker Compose con persistencia tras reinicios, respaldo SQL SSD $\rightarrow$ HDD (`2,18 MB`), gráficos interactivos y HITL S3 validado por API (`[EQUIPO 2]` — **Completado al 100%**).
 - [x] **Fase 6 (Semana 7):** Integración de capturas en vivo del Equipo 2 (`docs/figures/equipo2_live_01_*.png` a `06_*.png`) al informe final (`[EQUIPO 2]` — **Completado**).
 
@@ -117,9 +117,10 @@
   ```powershell
   docker compose -p sentinelnutri -f deploy/docker-compose.equipo2.yml --env-file config/.env.equipo2 up -d --no-deps n8n
   ```
-- [x] Importar en `n8n` (`http://localhost:5678`) los 2 flujos de `workflows_n8n/`:
-  1. `01_ciclo_supervisor_sentinelnutri.json` (`ofxz76BJS918zdeq`: Agente Supervisor con sus **6 herramientas** + **Regla Fija 1** `Schedule Trigger` + **Regla Fija 2** `Nodo IF DCI > 25% -> S5` + **Regla Fija 3** `Aprobación Humana Telegram/Gmail -> S3`).
-  2. `02_vigilancia_fallos_scrapers.json` (`27ZPF1SbAx1tCSxv`: Autodiagnóstico por Telegram cuando un portal cambia de diseño).
+- [x] Importar en `n8n` (`http://localhost:5678`) los 3 flujos de `workflows_n8n/` (`25` nodos totales):
+  1. `01_ciclo_supervisor_sentinelnutri.json` (`ofxz76BJS918zdeq`, `17` nodos: Agente Supervisor con sus **6 herramientas** + **Regla Fija 1** `Schedule Trigger` + **Regla Fija 2** `Nodo IF DCI > 25% -> S5` + **Regla Fija 3** `Aprobación Humana Telegram/Gmail -> S3` con doble rama `Approve/Decline`).
+  2. `02_vigilancia_fallos_scrapers.json` (`27ZPF1SbAx1tCSxv`, `2` nodos: Autodiagnóstico por Telegram cuando un portal cambia de diseño).
+  3. `03_reentrenamiento_periodico_catboost.json` (`opYRBODxHhpn9R7J`, `6` nodos: Reentrenamiento periódico automatizado MLOps `POST /model/retrain` con compuerta `AUC-ROC >= 0,90` y notificación Telegram).
 - [x] Probar y blindar la conmutación automática del `llm_gateway.py`: **Ruta A (`Gemini Free Tier`)** $\rightarrow$ **Ruta B (`Ollama llama3.2` acelerado por GPU GTX 1050)** $\rightarrow$ **Ruta C (`Motor Estructurado MSV`)** (`0,18 ms` de failover).
 
 ---
@@ -154,4 +155,5 @@
 - [x] Evaluar e integrar la aplicación de los **indicadores sistémicos de Parra Luna** (`parra_luna_axiological.py`, `indicadores_parra_luna_hvc_2024.csv`, `resumen_parra_luna_hvc.json` y `fig5_perfil_axiologico_parra_luna_hvc.png` 300 DPI) sobre el panel consolidado de Huancavelica (`2014–2024`, $\rho = -0,9529$ en corte 2024) y documentar la Sección `7.5` en [`docs/CAPITULOS_5_6_7_INFORME_FINAL_APA7.md`](docs/CAPITULOS_5_6_7_INFORME_FINAL_APA7.md).
 - [x] Generar diagrama técnico de arquitectura dual (`docs/arquitectura_sentinelnutri_hvc.html` + PNGs) y actualizar el artículo técnico en Word y PDF (`entregables/articulo/SentinelNutri_HVC_Articulo_APA_7.pdf`, 28 pp.) incorporando avances reales, Parra Luna y las capturas en vivo de Telegram (`Equipo 1`, commit sincronizado para `Equipo 2`).
 - [x] Implementar mejoras de Arquitectura, Gobernanza y Reglas Axiológicas (`Equipo 2`, 2026-11-23): **Regla Fija 4** (`evaluate_axiological_governance_rule`: 8 distritos críticos, 6 con espejismo asistencial, 6 alertas pre-algedónicas, 97/100 cuellos de botella en `JD`/`CN`), eliminación de duplicados distritales en CSVs exportados (`4` distritos S5 idénticos entre CSV y PostgreSQL 16), persistencia real en BD de huellas `SHA-256` (`V3` + backfill `30/30`), conexión de rama `Decline -> RECHAZADO` + Regla Fija 4 en `n8n`, `GmailNotificationAdapter` con SMTP SSL real, protección opcional `X-API-Key`, `healthcheck` en Docker Compose + usuario no-root en Dashboard, rotación automática con `SHA-256` en backups (`31,23 MB`), suite `24/24 PASS` e informe final APA 7 PDF regenerado.
+- [x] Implementar y verificar en vivo el **Reentrenamiento MLOps Automático (`n8n` flujo `03`) y por Usuario (`POST /model/retrain`, Sala 4 Streamlit y `cli retrain-model`)** (`Equipo 2`, 2026-12-05): validación CV-5 longitudinal sin fuga $X(t) \rightarrow y(t+1)$ (`N = 1 000` transiciones, `AUC-ROC = 0,9903`, `F1 = 0,9122`, `Exactitud = 94,90 %` en `16,53 s`, promoción atómica `catboost_shap_v2_20261205_071626` en HDD con `SHA-256` y `model_registry.json`), refresco manual (`🔄 Actualizar datos ahora`) + TTL `5 min` en las 5 Salas Streamlit, `15` rutas OpenAPI, suite **`25/25 PASS`** y sincronización completa de `SentinelNutri_HVC_Articulo_APA_7.{docx,pdf}` (`40` pp.) y `CAPITULOS_5_6_7_INFORME_FINAL_APA7.{md,pdf}`.
 

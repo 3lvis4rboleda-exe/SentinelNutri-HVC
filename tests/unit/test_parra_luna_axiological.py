@@ -215,3 +215,80 @@ def test_axiological_governance_rules_and_audit_api() -> None:
                 os.environ.pop("SENTINEL_API_KEY", None)
             else:
                 os.environ["SENTINEL_API_KEY"] = old_key
+
+
+def test_mlops_retraining_periodic_and_user_triggered() -> None:
+    """
+    Valida el servicio real de reentrenamiento automático/periódico y por usuario:
+    - Promoción cuando CV-5 AUC-ROC >= 0.90, persistiendo artefacto + SHA-256 + `model_registry.json`
+      + auditoría `MODEL_RETRAIN_CATBOOST` en `registro_cargas`.
+    - Rechazo seguro por compuerta de calidad (`promoted=False`) sin sobrescribir el modelo activo.
+    - Endpoints REST `POST /model/retrain` y `GET /model/status` + guardia `X-API-Key`.
+    """
+    import os
+    import tempfile
+    from fastapi.testclient import TestClient
+    from sentinelnutri.interfaces.api.main import create_app
+
+    with tempfile.TemporaryDirectory(prefix="sentinelnutri_retrain_", ignore_cleanup_errors=True) as tmp:
+        models_dir = Path(tmp) / "models"
+        old_models_dir = os.environ.get("MODELS_DIR")
+        os.environ["MODELS_DIR"] = str(models_dir)
+        try:
+            app = create_app(
+                database_url=f"sqlite:///{Path(tmp) / 'rt.db'}",
+                raw_storage_dir=str(Path(tmp) / "raw"),
+            )
+            client = TestClient(app)
+
+            # 1. Reentrenamiento por usuario (debe superar AUC >= 0.90 y promoverse)
+            r_ok = client.post(
+                "/model/retrain",
+                json={
+                    "triggered_by": "Elvis Arboleda (Prueba Usuario Dashboard)",
+                    "trigger_source": "USER_DASHBOARD",
+                    "min_auc_threshold": 0.90,
+                    "refresh_predictions": True,
+                },
+            )
+            assert r_ok.status_code == 200
+            b_ok = r_ok.json()
+            assert b_ok["promoted"] is True
+            assert b_ok["estado"] == "PROMOTED"
+            assert b_ok["metricas_cv5"]["auc_roc"] >= 0.90
+            assert len(b_ok["artifact_sha256"]) == 64
+            assert b_ok["predicciones_refrescadas"] == 100
+            active_ver_1 = b_ok["active_version_vigente"]
+
+            # 2. Compuerta de calidad estricta (1.00) -> rechaza promoción sin alterar versión activa
+            r_rej = client.post(
+                "/model/retrain",
+                json={
+                    "triggered_by": "n8n Schedule Trigger",
+                    "trigger_source": "SCHEDULED_N8N",
+                    "min_auc_threshold": 1.0,
+                    "refresh_predictions": False,
+                },
+            )
+            assert r_rej.status_code == 200
+            b_rej = r_rej.json()
+            assert b_rej["promoted"] is False
+            assert b_rej["estado"] == "REJECTED_QUALITY_GATE"
+            assert b_rej["active_version_vigente"] == active_ver_1
+
+            # 3. Rechazo de actor inválido (< 3 caracteres -> HTTP 422)
+            r_bad_actor = client.post("/model/retrain", json={"triggered_by": "a"})
+            assert r_bad_actor.status_code == 422
+
+            # 4. GET /model/status refleja el historial y la versión promovida
+            r_st = client.get("/model/status")
+            assert r_st.status_code == 200
+            st_body = r_st.json()
+            assert st_body["active_version"] == active_ver_1
+            assert st_body["retrain_count"] == 1
+            assert len(st_body["recent_history"]) == 2
+        finally:
+            if old_models_dir is None:
+                os.environ.pop("MODELS_DIR", None)
+            else:
+                os.environ["MODELS_DIR"] = old_models_dir

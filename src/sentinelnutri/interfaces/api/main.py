@@ -29,6 +29,7 @@ from sentinelnutri.application import (
     Tool5RedactarInformeUseCase,
     Tool6NotificarUseCase,
 )
+from sentinelnutri.application.retrain_model_service import RetrainModelUseCase
 from sentinelnutri.domain.rules.fixed_thresholds import ALGEDONIC_DCI_THRESHOLD_PCT
 from sentinelnutri.domain.rules.parra_luna_axiological import (
     compute_parra_luna_scores,
@@ -80,6 +81,27 @@ class HumanApprovalRequest(BaseModel):
     approver_name: str = Field(default="Responsable GRDS-S3 (Aprobado desde Celular vía Cloudflare Tunnel)")
 
 
+class RetrainModelRequest(BaseModel):
+    triggered_by: str = Field(
+        default="Responsable Técnico S4 (API / Dashboard)",
+        description="Autoridad o automatización que dispara el reentrenamiento (mínimo 3 caracteres)",
+    )
+    trigger_source: str = Field(
+        default="USER_MANUAL",
+        description="'USER_DASHBOARD', 'USER_MANUAL', 'SCHEDULED_N8N' o 'CLI'",
+    )
+    min_auc_threshold: float = Field(
+        default=0.90,
+        ge=0.50,
+        le=1.0,
+        description="Compuerta mínima de calidad AUC-ROC CV-5 para promover el modelo .cbm",
+    )
+    refresh_predictions: bool = Field(
+        default=True,
+        description="Si es True, regenera las 100 predicciones distritales tras promover el modelo",
+    )
+
+
 def create_app(database_url: Optional[str] = None, raw_storage_dir: Optional[str] = None) -> FastAPI:
     """Factoría de la aplicación FastAPI con inyección limpia de dependencias."""
     _, session_factory = create_db_engine_and_session(database_url)
@@ -101,6 +123,7 @@ def create_app(database_url: Optional[str] = None, raw_storage_dir: Optional[str
         telegram_notifier=telegram_adapter,
         gmail_notifier=gmail_adapter,
     )
+    retrain_service = RetrainModelUseCase(repository=repo, predictor=predictor)
 
     api = FastAPI(
         title="SentinelNutri-HVC API (Sistema 4 del MSV - GORE Huancavelica)",
@@ -381,7 +404,32 @@ def create_app(database_url: Optional[str] = None, raw_storage_dir: Optional[str
             "frecuencia_cuello_botella_prvu": ax_gov["frecuencia_cuello_botella_prvu"],
             "distritos_s5_algedonicos_activos": len(s5_ubigeos),
             "distritos_alerta_pre_algedonica": len(ax_gov["distritos_alerta_pre_algedonica"]),
+            "mlops_reentrenamiento": retrain_service.get_model_status(),
         }
+
+    @api.get("/model/status", tags=["MLOps: Reentrenamiento Automático y por Usuario (CatBoost)"])
+    def endpoint_model_status() -> Dict[str, Any]:
+        """Devuelve la versión activa del artefacto CatBoost (.cbm), su SHA-256 e historial de reentrenamientos."""
+        return retrain_service.get_model_status()
+
+    @api.post("/model/retrain", tags=["MLOps: Reentrenamiento Automático y por Usuario (CatBoost)"])
+    def endpoint_model_retrain(
+        req: RetrainModelRequest = Body(default_factory=RetrainModelRequest),
+        x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+    ) -> Dict[str, Any]:
+        """Reentrena el motor CatBoost con validación CV-5, compuerta AUC >= 0.90, versionado .cbm y auditoría SHA-256."""
+        _verify_api_key_if_configured(x_api_key)
+        if not repo.get_historical_series(anio_inicio=2014, anio_fin=2030):
+            tool1.execute(mode="backfill", start_year=2014, end_year=2024, force_rebuild=True)
+        try:
+            return retrain_service.execute(
+                triggered_by=req.triggered_by,
+                trigger_source=req.trigger_source,
+                min_auc_threshold=req.min_auc_threshold,
+                refresh_predictions=req.refresh_predictions,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     return api
 

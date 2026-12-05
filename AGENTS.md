@@ -28,7 +28,7 @@ Este archivo es leído automáticamente por Antigravity en cada sesión y turno 
 - `docs/CAPITULOS_5_6_7_INFORME_FINAL_APA7.md`: Redacción académica completa en formato APA 7 de los Capítulos 5, 6 y 7 con tablas de métricas, valores SHAP, distritos críticos S5 y alineación PEI/ODS.
 - `docs/GUIA_PASO_A_PASO_EQUIPO1_Y_EQUIPO2.md`: Guía operativa con enlaces directos a Google Colab y comandos para Equipo 2.
 - `docs/arquitectura_sentinelnutri_hvc.html` y `docs/figures/arquitectura_sentinelnutri_hvc*.png`: Diagrama dual de arquitectura generado con `stack-diagram` (claro/oscuro).
-- `entregables/articulo/SentinelNutri_HVC_Articulo_APA_7.{docx,pdf}` y `entregables/fuentes/`: Artículo técnico actualizado en APA 7 (28 pp.) con arquitectura, avances reales, modelo axiológico de Parra Luna y capturas en vivo de Telegram.
+- `entregables/articulo/SentinelNutri_HVC_Articulo_APA_7.{docx,pdf}` y `entregables/fuentes/`: Artículo técnico actualizado en APA 7 (`40` pp.) con arquitectura, avances reales, reentrenamiento MLOps en vivo, modelo axiológico de Parra Luna y capturas en vivo de Telegram.
 
 ---
 
@@ -80,6 +80,7 @@ Mapeadas 1 a 1 con la **Tabla 5** del documento de perfil:
 4. `tool_4_explicar_riesgo.py` (`Tool4ExplicarRiesgoUseCase`): Calcula contribuciones locales **SHAP** por variable para la auditoría **S3***.
 5. `tool_5_redactar_informe.py` (`Tool5RedactarInformeUseCase`): Verifica **Ley N.º 29733** y genera síntesis narrativa **S4** + recomendaciones por sector (**Salud/DIRESA**, **Agua/DRVCS**, **Agricultura/MIDIS/MEF**) alineadas a los **OEI del PEI 2020–2027** y **ODS 2, 3 y 6**.
 6. `tool_6_notificar.py` (`Tool6NotificarUseCase`): Enruta señales algedónicas directas al **S5** por Telegram/Gmail y gestiona la espera de aprobación humana (`HITL`) para el **S3**.
+7. `retrain_model_service.py` (`RetrainModelUseCase`): Reentrenamiento MLOps automático (periódico vía `n8n`) y bajo demanda por usuario (Dashboard Sala 4 / REST / CLI) con `CatBoostClassifier` CV-5 longitudinal $X(t) \rightarrow y(t+1)$ sin fuga de datos, compuerta `AUC-ROC >= 0,90`, archivado + promoción atómica de `.cbm` en HDD, `model_registry.json` y auditoría `SHA-256` en `registro_cargas`.
 
 ### Capa 3: Infraestructura (`src/sentinelnutri/infrastructure/`)
 - **Persistencia (`infrastructure/persistence/`):**
@@ -100,11 +101,11 @@ Mapeadas 1 a 1 con la **Tabla 5** del documento de perfil:
 
 ### Capa 4: Interfaces, Workflows n8n, Colab y Despliegue
 - **API FastAPI (`src/sentinelnutri/interfaces/api/main.py`):**
-  - Endpoints (`13` rutas OpenAPI): `/health`, `/predict`, `/tools/extraer_fuentes`, `/tools/consultar_bd`, `/tools/predecir_riesgo`, `/tools/explicar_riesgo/{ubigeo}`, `/tools/redactar_informe`, `/tools/notificar`, `/hitl/aprobar/{alert_id}`, `/evaluation/metrics`, `/evaluation/parra_luna`, `/evaluation/parra_luna/{ubigeo}`, `/governance/audit`.
+  - Endpoints (`15` rutas OpenAPI): `/health`, `/predict`, `/tools/extraer_fuentes`, `/tools/consultar_bd`, `/tools/predecir_riesgo`, `/tools/explicar_riesgo/{ubigeo}`, `/tools/redactar_informe`, `/tools/notificar`, `/hitl/aprobar/{alert_id}`, `/evaluation/metrics`, `/evaluation/parra_luna`, `/evaluation/parra_luna/{ubigeo}`, `/governance/audit`, `/model/status`, `/model/retrain`.
 - **Dashboard Streamlit (`src/sentinelnutri/interfaces/dashboard/`):**
-  - `app.py` y multipágina en `pages/`: `01_S4_S3_Homeostato.py`, `02_S3_Star_Auditoria_SHAP.py`, `03_S2_Coordinacion_Redes.py`, `04_S5_Canal_Algedonico_ODS.py`, `05_S4_Modelo_Axiologico_Parra_Luna.py`.
+  - `app.py` y multipágina en `pages/`: `01_S4_S3_Homeostato.py`, `02_S3_Star_Auditoria_SHAP.py`, `03_S2_Coordinacion_Redes.py`, `04_S5_Canal_Algedonico_ODS.py` (con panel MLOps interactivo de reentrenamiento CatBoost), `05_S4_Modelo_Axiologico_Parra_Luna.py`. Todas las Salas incorporan botón `🔄 Actualizar datos ahora` y caché con TTL de `5 min`.
 - **Flujos n8n (`workflows_n8n/`):**
-  - `01_ciclo_supervisor_sentinelnutri.json` y `02_vigilancia_fallos_scrapers.json` + prompts en `workflows_n8n/prompts/`.
+  - `01_ciclo_supervisor_sentinelnutri.json` (`17` nodos), `02_vigilancia_fallos_scrapers.json` (`2` nodos) y `03_reentrenamiento_periodico_catboost.json` (`6` nodos; total `25` nodos en `3` flujos) + prompts en `workflows_n8n/prompts/`.
 - **Notebooks para Google Colab (`notebooks_colab/`):**
   - `01_backfill_y_exploracion_sien_2014_2024.ipynb`
   - `02_entrenamiento_catboost_shap_colab.ipynb` (listo para entrenar CatBoost+SHAP en Colab y descargar `catboost_dci_hvc.cbm` + gráficos PNG de 300 DPI).
@@ -134,7 +135,7 @@ Generados automáticamente por [`src/sentinelnutri/application/export_artifacts_
 - **Proyecto Docker aislado:** `-p sentinelnutri` con `deploy/docker-compose.equipo2.yml` + `config/.env.equipo2` (gitignored). Los 5 servicios de Compose (`sentinelnutri_postgres` `:5432`, `sentinelnutri_api_engine` `:8000`, `sentinelnutri_streamlit_msv` `:8501`, `sentinelnutri_n8n_supervisor` `:5678` y `sentinelnutri_cloudflare_tunnel`) están activos junto con `sentinelnutri_quick_tunnel`. **No tocar** contenedores ajenos (p. ej. `contextapp-fase1-*`).
 - **Ollama:** `v0.40.16` con `OLLAMA_VULKAN=1` y `CUDA_VISIBLE_DEVICES=-1` (el backend CUDA falla con el driver 566.36; Vulkan usa la GTX 1050). Modelos en `D:\SentinelNutri\hdd\ollama_models` (`llama3.2` Q4_K_M). Arranque automático al iniciar sesión configurado en Windows Startup (`SentinelNutri_Ollama_GPU.vbs`). En frío desde HDD puede superar 30 s (`LLM_OLLAMA_TIMEOUT_SEC=30.0`, `keep_alive=15m`).
 - **Gemini:** Google AI Studio retiró `gemini-2.0-flash` (`404`). El modelo operativo verificado con la clave gratuita actual es `gemini-flash-lite-latest` (~1.7 s en vivo, `LLM_GEMINI_TIMEOUT_SEC=15.0`).
-- **n8n (`sentinelnutri_n8n_supervisor`, v2.47.3):** propietario `3lvisarboleda7@gmail.com`. Workflows `ofxz76BJS918zdeq` (Ciclo Supervisor, ahora con 16 nodos incluyendo `Normalizar Salida S4 para Reglas Fijas`, cuerpos JSON en Tools 1/3/4/5/6, prefijos `=` en mensajes Telegram S5/S3 y `gemini-flash-lite-latest`) y `27ZPF1SbAx1tCSxv` (Vigilancia de scrapers, también con prefijo `=`). Variables: `N8N_SECURE_COOKIE=false` (login por LAN) y `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`.
+- **n8n (`sentinelnutri_n8n_supervisor`, v2.47.3):** propietario `3lvisarboleda7@gmail.com`. `3` workflows importados en vivo (`25` nodos): `ofxz76BJS918zdeq` (Ciclo Supervisor, `17` nodos con doble rama `Approve/Decline`), `27ZPF1SbAx1tCSxv` (Vigilancia de scrapers, `2` nodos) y `opYRBODxHhpn9R7J` (Reentrenamiento Periódico Automatizado CatBoost MLOps, `6` nodos). Variables: `N8N_SECURE_COOKIE=false` (login por LAN) y `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`.
 - **Regla Fija 3 en n8n (crítica):** el nodo `rule-fixed-3-human-approval` debe usar `sendAndWait`, sin `onError: continue`, seguido de la compuerta `¿Aprobado por Humano S3?` antes de `POST /hitl/aprobar/{id}`. Lo audita `test_red_team_6`.
 
 ### Registro de Cambios del Equipo 2
@@ -156,6 +157,7 @@ Generados automáticamente por [`src/sentinelnutri/application/export_artifacts_
 | 2026-11-23 | `Equipo 1` | Pull de Equipo 2 (`ad3f348`: Telegram `equipo2_live_09..11`), diagrama de arquitectura `stack-diagram` (`docs/arquitectura_sentinelnutri_hvc.html` + PNGs) y actualización completa del artículo APA 7 (`entregables/articulo/SentinelNutri_HVC_Articulo_APA_7.{docx,pdf}`, 28 pp.). |
 | 2026-11-23 | `Equipo 2` | Mejoras de Reglas Axiológicas (**Regla Fija 4**: equilibrio axiológico, espejismo asistencial, alerta pre-algedónica, cuellos de botella PRVU -> OEI/ODS), Gobernanza (`SHA-256` en alertas/HITL, sanitización salida LLM Ley 29733, `GET /evaluation/parra_luna/{ubigeo}`, `GET /governance/audit`), Arquitectura (`export_parra_luna_artifacts` DRY, caché en Salas 2/4, Sala 5 enriquecida, `03_setup_cloudflare_tunnel.ps1 -QuickTunnel`), suite `24/24 PASS` e informe APA 7 PDF regenerado. |
 | 2026-11-23 | `Equipo 1` | Agrega Subsección `5.2.1` + `Tabla 1` + `Figura 1` (`docs/figures/fig6_estructura_flujo_n8n_msv.png`) con la topología completa de los flujos `n8n` (`17 + 2` nodos y rama `Decline`) en `docs/CAPITULOS_5_6_7_INFORME_FINAL_APA7.{md,pdf}`. |
+| 2026-12-05 | `Equipo 2` | Implementa y verifica en vivo el **reentrenamiento MLOps automático (`n8n` flujo `03` `opYRBODxHhpn9R7J`, `6` nodos) y bajo demanda por usuario** (`retrain_model_service.py`, `POST /model/retrain`, `GET /model/status`, Sala 4 Streamlit, `cli retrain-model`): validación CV-5 longitudinal $X(t) \rightarrow y(t+1)$ sin fuga (`AUC-ROC = 0,9903`, `F1 = 0,9122`, `94,90 %` en `16,53 s`, promoción atómica `catboost_shap_v2_20261205_071626`), botón `🔄 Actualizar datos ahora` + TTL `5 min` en las 5 Salas, suite `25/25 PASS`, artículo APA 7 (`40` pp.) e informe final PDF sincronizados. |
 
 ### Pendientes Reales del Equipo 2
 - [x] Contenedores Docker levantados y aislados (`postgres`, `api_engine`, `n8n`, `dashboard`, `cloudflared`).
@@ -180,8 +182,12 @@ Generados automáticamente por [`src/sentinelnutri/application/export_artifacts_
   ```powershell
   $env:PYTHONPATH="src;."; python -m sentinelnutri.cli export-artifacts
   ```
-- Ejecutar las 22 pruebas unitarias, adversariales (Red-Team QA Fases 1–6) y de integración E2E:
+- Ejecutar las 25 pruebas unitarias, MLOps, adversariales (Red-Team QA Fases 1–6) y de integración E2E:
   ```powershell
   $env:PYTHONPATH="src;."; python tests/run_all_tests.py
+  ```
+- Disparar un reentrenamiento MLOps manual con compuerta `AUC-ROC >= 0,90`:
+  ```powershell
+  $env:PYTHONPATH="src;."; python -m sentinelnutri.cli retrain-model --actor "Responsable S4" --min-auc 0.90
   ```
 

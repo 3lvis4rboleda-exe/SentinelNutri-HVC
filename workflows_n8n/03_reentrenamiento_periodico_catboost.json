@@ -1,0 +1,184 @@
+{
+  "name": "SentinelNutri-HVC: Reentrenamiento Periódico Automatizado CatBoost (MLOps S4)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "months",
+              "monthsInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "mlops-schedule-retrain",
+      "name": "Disparador Periódico MLOps (Recalibración Mensual/Semestral)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://api_engine:8000/tools/extraer_fuentes",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"mode\": \"weekly_watch\", \"start_year\": 2014, \"end_year\": 2024, \"force_rebuild\": false}"
+      },
+      "id": "mlops-sync-sources",
+      "name": "Paso 1: Verificar Nuevas Publicaciones SIEN/ENDES/MEF (SHA-256)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://api_engine:8000/model/retrain",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"triggered_by\": \"n8n Schedule Trigger (Reentrenamiento Periódico MLOps)\", \"trigger_source\": \"SCHEDULED_N8N\", \"min_auc_threshold\": 0.90, \"refresh_predictions\": true}"
+      },
+      "id": "mlops-retrain-api",
+      "name": "Paso 2: Reentrenar CatBoost CV-5 y Compuerta AUC (POST /model/retrain)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.promoted === true }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "mlops-quality-gate-if",
+      "name": "Compuerta de Calidad MLOps (promoted === true y AUC >= 0.90)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID_ADMIN_TECH || $env.TELEGRAM_CHAT_ID_S3_APROBACION }}",
+        "text": "=🔁 [MLOps SentinelNutri-HVC · Reentrenamiento Promovido]\nVersión: {{ $json.version_candidata }}\nBackend: {{ $json.backend_utilizado }}\nAUC-ROC CV-5: {{ $json.metricas_cv5.auc_roc }} | F1: {{ $json.metricas_cv5.f1_score }}\nRegistros: {{ $json.total_registros_entrenamiento }} | Predicciones refrescadas: {{ $json.predicciones_refrescadas }}\nSHA-256: {{ $json.artifact_sha256 }}",
+        "additionalFields": {}
+      },
+      "id": "mlops-telegram-promoted",
+      "name": "Notificar Promoción de Modelo por Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1320,
+        180
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "akfJRUcfnGF9qenv",
+          "name": "Telegram Bot SentinelNutri-HVC (S5/S3)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID_ADMIN_TECH || $env.TELEGRAM_CHAT_ID_S3_APROBACION }}",
+        "text": "=⚠️ [MLOps SentinelNutri-HVC · Promoción Rechazada por Compuerta AUC]\nCandidato: {{ $json.version_candidata }}\nAUC-ROC obtenido: {{ $json.metricas_cv5.auc_roc }} (< {{ $json.min_auc_threshold }})\nAcción: El modelo activo {{ $json.active_version_vigente }} permanece intacto en producción.",
+        "additionalFields": {}
+      },
+      "id": "mlops-telegram-rejected",
+      "name": "Alertar Rechazo de Compuerta AUC por Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1320,
+        380
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "akfJRUcfnGF9qenv",
+          "name": "Telegram Bot SentinelNutri-HVC (S5/S3)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Disparador Periódico MLOps (Recalibración Mensual/Semestral)": {
+      "main": [
+        [
+          {
+            "node": "Paso 1: Verificar Nuevas Publicaciones SIEN/ENDES/MEF (SHA-256)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Paso 1: Verificar Nuevas Publicaciones SIEN/ENDES/MEF (SHA-256)": {
+      "main": [
+        [
+          {
+            "node": "Paso 2: Reentrenar CatBoost CV-5 y Compuerta AUC (POST /model/retrain)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Paso 2: Reentrenar CatBoost CV-5 y Compuerta AUC (POST /model/retrain)": {
+      "main": [
+        [
+          {
+            "node": "Compuerta de Calidad MLOps (promoted === true y AUC >= 0.90)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compuerta de Calidad MLOps (promoted === true y AUC >= 0.90)": {
+      "main": [
+        [
+          {
+            "node": "Notificar Promoción de Modelo por Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alertar Rechazo de Compuerta AUC por Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

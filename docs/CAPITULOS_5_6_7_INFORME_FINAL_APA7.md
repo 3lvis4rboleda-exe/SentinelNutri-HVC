@@ -4,7 +4,7 @@
 **Curso:** Modelo de Sistema Viable (MSV) — FIIS UNI  
 **Autor:** Elvis Arboleda, Steven Cadillo, Cheddi Gastiaburu, Gary Fernandez  
 **Docente:** Ing. Ricardo Rodríguez-Ulloa  
-**Corte de avance técnico:** 23 de noviembre de 2026 (Regla Fija 4 de Equilibrio Axiológico Parra Luna, gobernanza HITL con huellas `SHA-256`, auditoría consolidada `/governance/audit` y suite `24/24`)  
+**Corte de avance técnico:** 5 de diciembre de 2026 (Regla Fija 4 de Equilibrio Axiológico Parra Luna, reentrenamiento MLOps automático en `n8n` y por usuario en vivo con `CatBoostClassifier` CV-5 longitudinal, gobernanza HITL con huellas `SHA-256`, `15` rutas OpenAPI y suite `25/25`)  
 
 ---
 
@@ -28,18 +28,19 @@ Siguiendo los criterios de gobernanza algorítmica para el sector público de la
 - **Regla Fija 3 (Aprobación Humana en el Canal de Control $\text{S4} \rightarrow \text{S3}$):** Toda recomendación dirigida al **Sistema 3 (Gerencia Regional de Desarrollo Social)** nace en estado `PENDIENTE_APROBACION` (`publicado_en_canal_control_s3 = False`) y requiere aprobación humana explícita con autoridad identificable (`approver_name >= 3` caracteres) mediante nodo `sendAndWait` en Telegram (compuerta `¿Aprobado por Humano S3?`) antes de confirmarse vía `POST /hitl/aprobar/{alert_id}` hacia `APROBADO_S3` con huella de resolución `SHA-256` (`huella_resolucion_sha256`).
 - **Regla Fija 4 (Equilibrio Axiológico PRVU y Abanico Equilibrador):** Evaluada de forma determinista en [`parra_luna_axiological.py`](../src/sentinelnutri/domain/rules/parra_luna_axiological.py) (`evaluate_axiological_governance_rule`), detecta colapsos estructurales ($\text{ISDH}_{\text{HVC,geom}} < 45{,}0\,\%$ o $\sigma_Y \ge 0{,}22$), **espejismos asistenciales** ($\text{Se} \ge 85\,\%$ coexistiendo con $\text{JD} < 40\,\%$ o $\text{CN} < 35\,\%$), **alertas tempranas pre-algedónicas** (colapso axiológico previo a superar $25\,\%$ de DCI) y mapea el cuello de botella PRVU de cada distrito a su OEI/ODS y sector responsable del GORE Huancavelica.
 
-### 5.2.1. Estructura Detallada de los Flujos Agénticos en `n8n` (17 + 2 Nodos)
+### 5.2.1. Estructura Detallada de los Flujos Agénticos y MLOps en `n8n` (17 + 2 + 6 = 25 Nodos)
 
-La automatización operativa del Sistema 4 reside en dos flujos JSON importados en `n8n` (`sentinelnutri_n8n_supervisor`, puerto `:5678`), cuya topología completa se detalla en la **Tabla 1** y se ilustra en la **Figura 1**:
+La automatización operativa del Sistema 4 reside en tres flujos JSON importados en vivo en `n8n` (`sentinelnutri_n8n_supervisor`, puerto `:5678`), cuya topología principal se detalla en la **Tabla 1** y se ilustra en la **Figura 1**:
 
-- **Flujo Principal (`workflows_n8n/01_ciclo_supervisor_sentinelnutri.json`, `17` nodos):**
+- **Flujo Principal (`workflows_n8n/01_ciclo_supervisor_sentinelnutri.json`, `17` nodos, ID `ofxz76BJS918zdeq`):**
   1. *Inicio y Orquestación Cognitiva (`S4`):* `Regla Fija 1: Schedule Trigger (Inicio Semanal)` (`n8n-nodes-base.scheduleTrigger`) activa semanalmente al `Agente Supervisor (AI Agent de n8n)` (`@n8n/n8n-nodes-langchain.agent` v3.1, con `needsFallback: true`). El agente enlaza dos modelos de lenguaje en cascada (`ai_languageModel`: índice `[0]` **Ollama Local Llama 3.2 en GTX 1050** y respaldo `[1]` **Gemini `gemini-flash-lite-latest`**) y seis nodos `ai_tool` (`toolCode` v1.1) conectados vía HTTP REST al microservicio `api_engine:8000` (`extraer_fuentes`, `consultar_bd`, `predecir_riesgo`, `explicar_riesgo`, `redactar_informe` y `notificar`).
   2. *Normalización Determinista y Regla Fija 2 ($\text{S1/S4} \rightarrow \text{S5}$):* La salida del agente ingresa al nodo `Normalizar Salida S4 para Reglas Fijas` (`Code` v2), que extrae `dci_proyectada_pct` e `id_alerta` y evalúa las métricas axiológicas de la **Regla Fija 4**. Acto seguido, `Regla Fija 2: Nodo IF · Umbral de Riesgo` (`if` v2) verifica estrictamente `dci_proyectada_pct > 25`. Si resulta `true`, despacha de inmediato `Canal Algedónico S5: Despacho Inmediato (Consejo Regional)` vía Telegram (`sendMessage`) y, tanto por rama `true` como por rama `false`, enruta el caso hacia la compuerta humana de Control.
   3. *Regla Fija 3 HITL y Bifurcación Dual `Approve / Decline` ($\text{S4} \rightarrow \text{S3}$):* El nodo `Regla Fija 3: Aprobación Humana` (`telegram` v1.2 en modo `sendAndWait` expuesto por **Cloudflare Tunnel**) suspende la publicación enviando botones interactivos `Approve` / `Decline`. La respuesta alimenta a `¿Aprobado por Humano S3?` (`if` v1, condición `approved === true`), bifurcando hacia `Confirmar Aprobación HITL hacia S3` (`POST /hitl/aprobar/{id_alerta}`, `approved = true`, estado `APROBADO_S3`) o hacia `Registrar Rechazo HITL S3` (`POST /hitl/aprobar/{id_alerta}`, `approved = false`, estado `RECHAZADO`), ambos persistidos con huella criptográfica `SHA-256`.
-- **Flujo Secundario de Autovigilancia (`workflows_n8n/02_vigilancia_fallos_scrapers.json`, `2` nodos):** `Error Trigger (Fallo en Scraper por Cambio de Diseño de Portal)` captura cualquier excepción en tiempo de ejecución y dispara `Notificar Desviación por Telegram` hacia el canal técnico administrativo.
+- **Flujo Secundario de Autovigilancia (`workflows_n8n/02_vigilancia_fallos_scrapers.json`, `2` nodos, ID `27ZPF1SbAx1tCSxv`):** `Error Trigger (Fallo en Scraper por Cambio de Diseño de Portal)` captura cualquier excepción en tiempo de ejecución y dispara `Notificar Desviación por Telegram` hacia el canal técnico administrativo.
+- **Flujo MLOps de Reentrenamiento Periódico (`workflows_n8n/03_reentrenamiento_periodico_catboost.json`, `6` nodos, ID `opYRBODxHhpn9R7J`):** `Schedule Trigger` mensual/semestral ejecuta `POST /tools/extraer_fuentes` (verificación `SHA-256`), invoca `POST /model/retrain` (validación cruzada estratificada CV-5 longitudinal $X(t) \rightarrow y(t+1)$ con `CatBoostClassifier`), evalúa en un nodo `IF` la compuerta de calidad (`promoted === true` y $\text{AUC-ROC} \ge 0,90$) y notifica por Telegram tanto la promoción atómica del nuevo `.cbm` como cualquier rechazo preventivo de la compuerta.
 
 **Tabla 1**  
-*Arquitectura de Nodos, Tipos y Roles MSV en los Flujos `n8n` de SentinelNutri-HVC (`17 + 2` Nodos)*
+*Arquitectura de Nodos, Tipos y Roles MSV en los Flujos `n8n` de SentinelNutri-HVC (`17 + 2 + 6 = 25` Nodos)*
 
 | Flujo / Etapa MSV | Nodo(s) en `n8n` (Cantidad) | Tipo / Versión `n8n` | Rol Cibernético y Conexión |
 | :--- | :--- | :--- | :--- |
@@ -50,13 +51,14 @@ La automatización operativa del Sistema 4 reside en dos flujos JSON importados 
 | **5. Regla Fija 3 (HITL S3)** | `Telegram sendAndWait` + `¿Aprobado S3?` (2) | `telegram` v1.2 + `if` v1 | Pausa hasta respuesta móvil HTTPS (Cloudflare Tunnel) y evalúa `approved === true` |
 | **6. Cierre HITL (`S3`)** | `Confirmar HITL S3` (`true`) / `Registrar Rechazo` (`false`) (2) | `httpRequest` v4.2 | Invocan `POST /hitl/aprobar/{id_alerta}` (`APROBADO_S3` o `RECHAZADO` con `SHA-256`) |
 | **7. Autovigilancia (Flujo 2)** | `Error Trigger` + `Notificar Desviación Telegram` (2) | `errorTrigger` v1 + `telegram` v1.2 | Alerta técnica inmediata ante cambios HTML o fallos de portales |
+| **8. MLOps Periódico (Flujo 3)** | `Schedule` + `Extraer` + `POST /model/retrain` + `IF AUC ≥ 0,90` + 2 `Telegram` (6) | `scheduleTrigger` + `httpRequest` + `if` + `telegram` | Recalibración periódica `CatBoostClassifier` CV-5 con promoción atómica `.cbm` y alerta Telegram |
 
 **Figura 1**  
-*Estructura Completa de los Flujos Agénticos en `n8n`: Orquestador `AI Agent v3.1` (`17` Nodos), `6 × toolCode`, 3 Reglas Fijas en Grafo, Bifurcación `Approve/Decline` y Vigilancia de Errores (`2` Nodos)*
+*Estructura Completa de los Flujos Agénticos en `n8n`: Orquestador `AI Agent v3.1` (`17` Nodos), `6 × toolCode`, 3 Reglas Fijas en Grafo, Bifurcación `Approve/Decline` y Vigilancia de Errores (`2` Nodos; Complementado con el Flujo MLOps 03 de `6` Nodos)*
 
 ![Figura 1: Estructura del Flujo n8n SentinelNutri-HVC](figures/fig6_estructura_flujo_n8n_msv.png)
 
-*Nota.* Elaboración propia a partir de la topología real exportada en `workflows_n8n/01_ciclo_supervisor_sentinelnutri.json` (`17` nodos) y `workflows_n8n/02_vigilancia_fallos_scrapers.json` (`2` nodos). Archivo de alta resolución: [`fig6_estructura_flujo_n8n_msv.png`](figures/fig6_estructura_flujo_n8n_msv.png).
+*Nota.* Elaboración propia a partir de la topología real exportada en `workflows_n8n/01_ciclo_supervisor_sentinelnutri.json` (`17` nodos), `workflows_n8n/02_vigilancia_fallos_scrapers.json` (`2` nodos) y `workflows_n8n/03_reentrenamiento_periodico_catboost.json` (`6` nodos). Archivo de alta resolución: [`fig6_estructura_flujo_n8n_msv.png`](figures/fig6_estructura_flujo_n8n_msv.png).
 
 ### 5.3. Sustento Teórico, Operativo y Estadístico del Sistema de Indicadores Vigentes
 
@@ -193,9 +195,10 @@ Además de los indicadores territoriales y predictivos, el despliegue dual en el
 | **Tasa de disparo del Canal Algedónico $\text{S5}$** | **$4,0\,\%$** ($4/100$ distritos: CSV y PG 16) | Regla Fija 2 determinista ($> 25,0\,\%$) consistente al $100\,\%$ entre exportación y PostgreSQL |
 | **Efectividad del Guardarraíl Ley N.º 29733** | **$100\,\%$ de rechazo nominal** (`HTTP 422`) | Bloqueo estricto en entrada + sanitización defensiva de salida LLM (`Tool 5`) y ajuste `"direccion" -> "efecto"` (`cbda0d1`) |
 | **Integridad de vigilancia `SHA-256` (Tool 1 y Tool 6)** | **$6 / 6$ portales** + **$30 / 30$ alertas PG 16** | Huellas `SHA-256` persistidas en `registro_cargas` y en `alertas_y_recomendaciones_msv` (migración `V3`) |
-| **Auditoría consolidada de gobernanza (`PG 16` live)** | **$30$ alertas · $100,0\,\%$ resolución HITL** | Endpoint `GET /governance/audit` (`13` rutas OpenAPI): `20` `ALGEDONICO_DIRECTO_S5`, `10` `APROBADO_S3`, `0` pendientes |
+| **Auditoría consolidada de gobernanza (`PG 16` live)** | **$30$ alertas · $100,0\,\%$ resolución HITL** | Endpoint `GET /governance/audit` (`15` rutas OpenAPI incluyendo `/model/status` y `/model/retrain`): `20` `ALGEDONICO_DIRECTO_S5`, `10` `APROBADO_S3`, `0` pendientes |
+| **Reentrenamiento MLOps en vivo (`CatBoost` CV-5)** | **$\text{AUC-ROC} = 0,9903$ · $\text{F1} = 0,9122$ (`16,53 s`)** | Promoción atómica `catboost_shap_v2_20261205_071626` ($N = 1\,000$ transiciones $X(t) \rightarrow y(t+1)$ sin fuga, compuerta $\ge 0,90$, `SHA-256` en `registro_cargas`) |
 | **Disponibilidad del Gateway LLM (Tool 5)** | **3 niveles operativos** (`gemini-flash-lite-latest` activo) | Verificado en vivo en ensayo LAN: respuesta real Gemini, enriquecimiento axiológico opcional y failover automático Ollama $\rightarrow$ Gemini |
-| **Confiabilidad automatizada (`Red-Team QA` + Parra Luna)** | **$24 / 24$ pruebas aprobadas ($100\,\%$)** | Suite `tests/run_all_tests.py` verificada tras integrar Regla Fija 4, auditoría `SHA-256` y endpoints de gobernanza |
+| **Confiabilidad automatizada (`Red-Team QA` + MLOps)** | **$25 / 25$ pruebas aprobadas ($100\,\%$)** | Suite `tests/run_all_tests.py` verificada tras integrar Regla Fija 4, reentrenamiento MLOps, flujo `n8n` `03`, auditoría `SHA-256` y endpoints de gobernanza |
 
 ---
 
@@ -379,6 +382,16 @@ Para transformar el diagnóstico axiológico de Parra Luna en una **regla cibern
 | **Cuello de Botella PRVU Dominante** | $\arg\min_{d \in \text{PRVU}} y_d$ por distrito | **`JD`: 79 · `CN`: 18** (`CO`: 2, `Se`: 1) | El **$97\,\%$** de los distritos tiene su principal cuello de botella en **agua segura/saneamiento (`OEI.04`/`ODS 6`)** o **heladas (`OEI.10`/`ODS 13`)**, convergiendo con los valores $|\text{SHAP}|$ de la Tabla 5. |
 
 *Nota.* Fuente: cálculo determinista mediante `evaluate_axiological_governance_rule` exportado en `data/exports/resumen_parra_luna_hvc.json` y `data/exports/indicadores_parra_luna_hvc_2024.csv`. En infraestructura Zero Trust, el Túnel Nombrado **`sentinelnutri-hvc-equipo2`** (`7fc719f5-cd65-454f-a9d8-317269c7ebb5`) se encuentra creado y activo en estado **`healthy`** (`4` conexiones QUIC desde `sentinelnutri_cloudflare_tunnel`), mientras `sentinelnutri_quick_tunnel` mantiene expuestos los webhooks HTTPS HITL hasta asociar un dominio propio en Cloudflare DNS.
+
+#### 7.5.5. Reentrenamiento MLOps Automático (`n8n`) y Bajo Demanda por Usuario (`CatBoost` CV-5 Longitudinal)
+
+Para garantizar la adaptabilidad longitudinal del atenuador predictivo ante cierres oficiales futuros del SIEN-HIS, ENDES, MEF y SENAMHI sin intervención manual en código, se implementó y verificó en vivo el servicio [`retrain_model_service.py`](../src/sentinelnutri/application/retrain_model_service.py) (`RetrainModelUseCase`) expuesto mediante cuatro canales integrados:
+
+1. **Automático y periódico (`n8n` Flujo 03):** `workflows_n8n/03_reentrenamiento_periodico_catboost.json` (`6` nodos, importado en vivo con ID `opYRBODxHhpn9R7J`), que verifica cambios por `SHA-256` (`POST /tools/extraer_fuentes`), dispara `POST /model/retrain`, evalúa la compuerta de calidad (`promoted === true` y $\text{AUC-ROC} \ge 0,90$) y notifica por Telegram.
+2. **Bajo demanda por usuario en el Dashboard (Sala 4):** panel interactivo en `04_S5_Canal_Algedonico_ODS.py` con métricas en tiempo real del artefacto activo (`Versión`, `Reentrenamientos`, `AUC-ROC CV-5`, huella `SHA-256`), formulario de responsable (`triggered_by >= 3` caracteres) y botón `🔁 Reentrenar Modelo CatBoost ahora`, complementado por refresco manual (`🔄 Actualizar datos ahora`) y caché con TTL de `5 min` en las 5 Salas.
+3. **API REST y CLI:** endpoints `GET /model/status` y `POST /model/retrain` (protegible mediante `X-API-Key`, llevando el servicio FastAPI a **`15` rutas OpenAPI**) y comando `python -m sentinelnutri.cli retrain-model`.
+
+En la validación en vivo del 5 de diciembre de 2026 dentro del contenedor `sentinelnutri_api_engine` (Equipo 2) utilizando un esquema **longitudinal estricto libre de fuga de datos** $X(t) \rightarrow y(t+1)$ sobre las $N = 1\,000$ transiciones anuales reales (`2014→2015` hasta `2023→2024`, donde `tasa_dci_pct(t)` actúa legítimamente como DCI previa para predecir $\text{DCI}(t+1) > 25,0\,\%$), `CatBoostClassifier` nativo promovió la versión **`catboost_shap_v2_20261205_071626`** en **$16,53\text{ s}$** con **$\text{AUC-ROC} = 0,9903$** ($+0,0903$ sobre la compuerta $\ge 0,90$), **$\text{F1} = 0,9122$**, **precisión $= 0,9075$**, **sensibilidad $= 0,9170$** y **exactitud $= 94,90\,\%$** ($\text{TP} = 265$, $\text{TN} = 684$, $\text{FP} = 27$, $\text{FN} = 24$). El proceso archivó atómicamente el binario anterior (`364 624 bytes`) en `D:\SentinelNutri\hdd\models\archive\`, promovió el nuevo `catboost_dci_hvc.cbm` (`97 272 bytes`, `SHA-256` `63d9a6c6053e556b3e78918d63af9b19ca380737eed3ac56357a2cafbf67739f`), actualizó `model_registry.json`, refrescó las `100` predicciones distritales y registró el evento `MODEL_RETRAIN_CATBOOST` en `registro_cargas`.
 
 #### Referencias Adicionales del Marco Axiológico (APA 7)
 

@@ -18,7 +18,7 @@ Combina cuatro estilos arquitectónicos modernos con **costo de licencias igual 
    - **Regla Fija 2 (Canal Algedónico S1/S4 $\rightarrow$ S5):** Si `DCI proyectada > 25 %`, un nodo `IF` envía **siempre** una señal algedónica al **Consejo Regional (S5)** por Telegram y Gmail SMTP SSL con huella `SHA-256`.
    - **Regla Fija 3 (Aprobación Humana $\rightarrow$ S3):** Ninguna recomendación llega al **Canal de Control (S3 - Gerencia Regional de Desarrollo Social)** sin antes recibir aprobación nominal (`approver_name >= 3` chars) por Telegram (`sendAndWait`, incluyendo rama `Decline -> RECHAZADO`) con huella `SHA-256` persistida en PostgreSQL.
    - **Regla Fija 4 (Equilibrio Axiológico PRVU — Parra Luna, 2017, 2018):** Evalúa determinísticamente el $\text{ISDH}_{\text{HVC}} = Y / X$ sobre 6 dimensiones pertinentes (`S`, `RM`, `Se`, `CO`, `JD`, `CN`) y denominador $X = 1 + (100 - \text{Ejec. PAN})/100$, detectando *espejismos asistenciales*, *alertas tempranas pre-algedónicas* y mapeando el cuello de botella PRVU a su OEI/ODS.
-4. **Clean / Hexagonal Architecture + Cookiecutter Data Science:** Separación estricta entre `domain`, `application`, `infrastructure` e `interfaces` (`13` rutas OpenAPI en FastAPI `:8000` y `5` Salas interactivas en Streamlit `:8501`, validado con `24/24` pruebas automatizadas).
+4. **Clean / Hexagonal Architecture + MLOps Longitudinal + Cookiecutter Data Science:** Separación estricta entre `domain`, `application`, `infrastructure` e `interfaces` (`15` rutas OpenAPI en FastAPI `:8000` incluyendo `/model/status` y `/model/retrain`, `3` flujos / `25` nodos activos en `n8n`, `5` Salas interactivas en Streamlit `:8501` con refresco TTL `5 min` y panel MLOps en Sala 4, validado con `25/25` pruebas automatizadas).
 
 ---
 
@@ -60,11 +60,12 @@ pip install -r requirements-dev.txt
 # 2. Inicializar base de datos local de desarrollo, ejecutar backfill y entrenar modelo base local
 python -m sentinelnutri.cli bootstrap --env dev
 
-# 3. Ejecutar la suite completa de 24 pruebas (Reglas Fijas 1-4, Parra Luna, Ley 29733, Red-Team QA e Integración E2E)
+# 3. Ejecutar la suite completa de 25 pruebas (Reglas Fijas 1-4, MLOps Reentrenamiento, Parra Luna, Ley 29733, Red-Team QA e Integración E2E)
 $env:PYTHONPATH="src;."; python tests/run_all_tests.py
 
-# 4. Auditar gobernanza cibernética y axiológica o regenerar los 5 gráficos de 300 DPI y CSVs
+# 4. Auditar gobernanza, reentrenar CatBoost CV-5 bajo demanda o regenerar gráficos 300 DPI y CSVs
 $env:PYTHONPATH="src;."; python -m sentinelnutri.cli audit-governance
+$env:PYTHONPATH="src;."; python -m sentinelnutri.cli retrain-model --actor "Responsable S4" --min-auc 0.90
 $env:PYTHONPATH="src;."; python -m sentinelnutri.cli export-artifacts
 
 # 5. Levantar API FastAPI (:8000) o Dashboard Streamlit de 5 Salas (:8501) en modo desarrollo

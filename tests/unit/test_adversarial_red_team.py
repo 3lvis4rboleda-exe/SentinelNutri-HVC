@@ -407,6 +407,21 @@ def test_red_team_6_n8n_workflows_structural_and_rules_audit() -> None:
     conns_w2 = w2["connections"]
     assert "Error Trigger (Fallo en Scraper por Cambio de Diseño de Portal)" in conns_w2
 
+    # 3. Auditoría de 03_reentrenamiento_periodico_catboost.json (MLOps periódico)
+    w3_path = root / "workflows_n8n" / "03_reentrenamiento_periodico_catboost.json"
+    assert w3_path.exists(), "Falta workflow 03_reentrenamiento_periodico_catboost.json"
+    w3 = json.loads(w3_path.read_text(encoding="utf-8"))
+    nodes_w3 = {n["name"]: n for n in w3["nodes"]}
+    assert len(nodes_w3) == 6
+    for src_name, branches in w3["connections"].items():
+        assert src_name in nodes_w3
+        for groups in branches.values():
+            for group in groups:
+                for edge in group:
+                    assert edge["node"] in nodes_w3
+    retrain_node = nodes_w3["Paso 2: Reentrenar CatBoost CV-5 y Compuerta AUC (POST /model/retrain)"]
+    assert "/model/retrain" in retrain_node["parameters"]["url"]
+
 
 def test_red_team_7_dashboard_4_rooms_and_hitl_approver_guard() -> None:
     """

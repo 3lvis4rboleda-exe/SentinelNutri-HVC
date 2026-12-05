@@ -1,11 +1,16 @@
 """Vista 4 del Dashboard Streamlit: Canal Algedónico S5, Registro de Cargas y ODS 2, 3 y 6."""
 
+import json
+import os
+import urllib.request
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import streamlit as st
 
+from sentinelnutri.application.retrain_model_service import RetrainModelUseCase
 from sentinelnutri.interfaces.dashboard.app import (
+    clear_dashboard_caches,
     get_cached_evaluation_metrics,
     init_services,
     render_refresh_sidebar,
@@ -99,6 +104,74 @@ if alerts_all:
         if c in df_alerts.columns
     ]
     st.dataframe(df_alerts[cols_show].head(15), use_container_width=True)
+
+st.subheader("🔁 MLOps · Reentrenamiento Automático (n8n) y por Usuario (CatBoost · Compuerta AUC ≥ 0,90)")
+api_base_url = os.getenv("API_ENGINE_URL", "http://127.0.0.1:8000").rstrip("/")
+model_status = None
+try:
+    with urllib.request.urlopen(f"{api_base_url}/model/status", timeout=5) as resp:
+        model_status = json.loads(resp.read().decode("utf-8"))
+except Exception:
+    model_status = RetrainModelUseCase(repository=repo, predictor=predictor).get_model_status()
+
+last_rt = model_status.get("last_retrain") or {}
+m1, m2, m3, m4 = st.columns(4)
+m1.metric("Versión Activa del Modelo", str(model_status.get("active_version", "catboost_shap_v1_hvc")))
+m2.metric("Reentrenamientos Promovidos", int(model_status.get("retrain_count", 0)))
+m3.metric(
+    "Último AUC-ROC CV-5",
+    f"{last_rt.get('metricas_cv5', {}).get('auc_roc', m_glob['auc_roc']):.4f}",
+)
+sha_disp = (model_status.get("cbm_sha256") or last_rt.get("artifact_sha256") or "N/D")[:16]
+m4.metric("Huella .cbm (SHA-256)", f"{sha_disp}...")
+
+with st.form("form_retrain_catboost"):
+    fc1, fc2 = st.columns([2, 1])
+    actor_name = fc1.text_input(
+        "Responsable que autoriza el reentrenamiento (Trazabilidad S3*):",
+        value="Responsable Técnico S4 (Dashboard Streamlit)",
+    )
+    min_auc_val = fc2.number_input(
+        "Compuerta mínima AUC-ROC:",
+        min_value=0.70,
+        max_value=0.99,
+        value=0.90,
+        step=0.01,
+    )
+    retrain_clicked = st.form_submit_button("🔁 Reentrenar Modelo CatBoost ahora", use_container_width=True)
+
+if retrain_clicked:
+    with st.spinner("Ejecutando validación cruzada estratificada (k=5) y compuerta de calidad MLOps..."):
+        payload = {
+            "triggered_by": actor_name,
+            "trigger_source": "USER_DASHBOARD",
+            "min_auc_threshold": float(min_auc_val),
+            "refresh_predictions": True,
+        }
+        try:
+            req = urllib.request.Request(
+                f"{api_base_url}/model/retrain",
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=120) as resp:
+                rt_res = json.loads(resp.read().decode("utf-8"))
+        except Exception:
+            rt_res = RetrainModelUseCase(repository=repo, predictor=predictor).execute(**payload)
+
+        clear_dashboard_caches()
+        if rt_res.get("promoted"):
+            st.success(
+                f"Modelo promovido: **{rt_res['version_candidata']}** | Backend: `{rt_res['backend_utilizado']}` | "
+                f"AUC-ROC CV-5 = **{rt_res['metricas_cv5']['auc_roc']:.4f}** | "
+                f"SHA-256 = `{rt_res['artifact_sha256'][:16]}...` ({rt_res['duracion_segundos']} s)."
+            )
+        else:
+            st.warning(
+                f"Promoción rechazada por compuerta de calidad: AUC-ROC={rt_res['metricas_cv5']['auc_roc']:.4f} "
+                f"< {rt_res['min_auc_threshold']:.2f}. El modelo activo anterior permanece intacto."
+            )
 
 st.subheader("Registro de Cargas (Control de Fecha + Huella Digital SHA-256)")
 st.dataframe(repo.get_recent_loads(limit=20), use_container_width=True)
