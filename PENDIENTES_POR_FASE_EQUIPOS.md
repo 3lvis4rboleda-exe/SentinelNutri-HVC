@@ -66,6 +66,7 @@
 #### En el `[EQUIPO 1 · Estación de Desarrollo (Windows 11)]`
 - [x] **Catálogo completo de Ubigeos:** Ampliado tanto en `src/sentinelnutri/infrastructure/persistence/database.py` como en `database/migrations/V2__seed_ubigeos_huancavelica.sql` y `huancavelica_distritos.geojson` a los **100 distritos oficiales de las 7 provincias de Huancavelica** (`090101` al `090721`, integrando `1 100` registros históricos 2014–2024).
 - [x] **Scraper 1 — SIEN-HIS (INS/CENAN) y Datos Abiertos (`sien_ins_scraper.py`):**
+  - URL oficial: colección INS en gob.pe "Sala 1: Estado nutricional de niños menores de 5 años" (corregida el 2026-12-18, `a24e722`).
   - Programado con soporte para CSV/XLSX de Datos Abiertos y extracción de tablas en PDF con `PyMuPDF` (`fitz`) / `pdfplumber` y armonización automática de `ubigeo`.
 - [x] **Scraper 2 — ENDES INEI (`endes_inei_scraper.py`):**
   - Programado con lectura de microdatos `.sav` (`pyreadstat`) y tablas CSV filtrando el departamento `09 (Huancavelica)` (agua con cloro adecuado, saneamiento, educación materna, lactancia y controles CRED).
@@ -74,7 +75,7 @@
 - [x] **Scraper 4 — MEF Consulta Amigable con Playwright (`mef_pan_playwright.py`):**
   - Programada la navegación `Playwright` y parser de tablas HTML para el Departamento `09: HUANCAVELICA` y Categoría Presupuestal `0001: PROGRAMA ARTICULADO NUTRICIONAL` (PIM, Devengado y % de Ejecución 2014–2024).
 - [x] **Scraper 5 — MIDIS con Playwright (`midis_playwright.py`):**
-  - Programada la extracción en REDinforma / InfoMIDIS de la cobertura distrital de **Juntos**, **Cuna Más** y **Qali Warma**.
+  - Programada la extracción de la cobertura distrital de **Juntos**, **Cuna Más** y **Qali Warma** desde el Geoportal GeoMIDIS (`geoportal.midis.gob.pe`; REDinforma `sdv.midis.gob.pe` dejó de resolver, corregido el 2026-12-18, `a24e722`).
 - [x] **Scraper 6 — SENAMHI (`senamhi_scraper.py`):**
   - Programada la extracción e interpolación por gradiente altitudinal andino de días de heladas, temperatura mínima y precipitación para los 100 distritos.
 - [x] Ejecutar las 22 pruebas unitarias, adversariales Red-Team Fases 1–6 (`tests/unit/test_adversarial_red_team.py`) e integración E2E (`python tests/run_all_tests.py` $\rightarrow$ **22/22 PASS**).
@@ -156,4 +157,5 @@
 - [x] Generar diagrama técnico de arquitectura dual (`docs/arquitectura_sentinelnutri_hvc.html` + PNGs) y actualizar el artículo técnico en Word y PDF (`entregables/articulo/SentinelNutri_HVC_Articulo_APA_7.pdf`, 28 pp.) incorporando avances reales, Parra Luna y las capturas en vivo de Telegram (`Equipo 1`, commit sincronizado para `Equipo 2`).
 - [x] Implementar mejoras de Arquitectura, Gobernanza y Reglas Axiológicas (`Equipo 2`, 2026-11-23): **Regla Fija 4** (`evaluate_axiological_governance_rule`: 8 distritos críticos, 6 con espejismo asistencial, 6 alertas pre-algedónicas, 97/100 cuellos de botella en `JD`/`CN`), eliminación de duplicados distritales en CSVs exportados (`4` distritos S5 idénticos entre CSV y PostgreSQL 16), persistencia real en BD de huellas `SHA-256` (`V3` + backfill `30/30`), conexión de rama `Decline -> RECHAZADO` + Regla Fija 4 en `n8n`, `GmailNotificationAdapter` con SMTP SSL real, protección opcional `X-API-Key`, `healthcheck` en Docker Compose + usuario no-root en Dashboard, rotación automática con `SHA-256` en backups (`31,23 MB`), suite `24/24 PASS` e informe final APA 7 PDF regenerado.
 - [x] Implementar y verificar en vivo el **Reentrenamiento MLOps Automático (`n8n` flujo `03`) y por Usuario (`POST /model/retrain`, Sala 4 Streamlit y `cli retrain-model`)** (`Equipo 2`, 2026-12-05): validación CV-5 longitudinal sin fuga $X(t) \rightarrow y(t+1)$ (`N = 1 000` transiciones, `AUC-ROC = 0,9903`, `F1 = 0,9122`, `Exactitud = 94,90 %` en `16,53 s`, promoción atómica `catboost_shap_v2_20261205_071626` en HDD con `SHA-256` y `model_registry.json`), refresco manual (`🔄 Actualizar datos ahora`) + TTL `5 min` en las 5 Salas Streamlit, `15` rutas OpenAPI, suite **`25/25 PASS`** y sincronización completa de `SentinelNutri_HVC_Articulo_APA_7.{docx,pdf}` (`49` pp., `17` figuras incluyendo las 6 vistas en vivo del Dashboard con interpretación y utilidad) y `CAPITULOS_5_6_7_INFORME_FINAL_APA7.{md,pdf}`.
+- [x] Rediseñar la UX/UI del Dashboard Streamlit (`Equipo 2`, 2026-12-18, `6e0a68e`): página de Inicio, navegación `st.navigation`, gráficos Plotly accesibles, tarjetas KPI simétricas, diseño responsive (móvil/tablet/escritorio), logo SVG y curva ROC real; contenedor reconstruido y verificado en vivo.
 

@@ -90,11 +90,11 @@ Mapeadas 1 a 1 con la **Tabla 5** del documento de perfil:
   - `models_orm.py`: Declaración ORM de las 5 tablas (`cat_ubigeo_hvc`, `registro_cargas`, `serie_historica_distrital`, `predicciones_dci`, `alertas_y_recomendaciones_msv`).
 - **Scrapers Automatizados (`infrastructure/scrapers/` — Tabla 4 del Proyecto):**
   - `base_ethical_scraper.py`: Cliente HTTP y `Playwright` con validación `robots.txt`, rate-limit y guardado en HDD con `SHA-256`.
-  - `multi_source_orchestrator.py`: Orquesta las 6 fuentes (`SIEN_HIS`, `ENDES_INEI`, `INEI_POBREZA`, `MEF_PAN`, `MIDIS_PROGRAMAS`, `SENAMHI_CLIMA`) e integra las `1 100` filas (100 distritos × 11 años).
+  - `multi_source_orchestrator.py`: Orquesta las 6 fuentes (`SIEN_HIS`, `ENDES_INEI`, `INEI_POBREZA`, `MEF_PAN`, `MIDIS_PROGRAMAS`, `SENAMHI_CLIMA`) e integra las `1 100` filas (100 distritos × 11 años). URLs oficiales verificadas (`a24e722`): `SIEN_HIS` -> colección INS en gob.pe "Sala 1: Estado nutricional de niños menores de 5 años" y `MIDIS_PROGRAMAS` -> Geoportal GeoMIDIS (`geoportal.midis.gob.pe`). **Nota honesta:** hoy `check_robots_txt` no consulta la red y los registros se generan calibrados en código (no hay descarga en vivo desde los portales).
   - Módulos específicos por portal: `sien_ins_scraper.py`, `endes_inei_scraper.py`, `inei_pobreza_scraper.py`, `mef_pan_playwright.py`, `midis_playwright.py`, `senamhi_scraper.py`, `diresa_folder_watcher.py`.
 - **ETL (`infrastructure/etl/`):** `ubigeo_harmonizer.py` y `feature_pipeline.py`.
 - **Motor Predictivo XAI (`infrastructure/ml_xai/`):**
-  - `catboost_shap_predictor.py`: Motor `CatBoost + SHAP` con validación cruzada estratificada ($\text{AUC-ROC} = 0,9993 \ge 0,90$, $\text{F1} = 0,8917$).
+  - `catboost_shap_predictor.py`: Motor `CatBoost + SHAP` con validación cruzada estratificada ($\text{AUC-ROC} = 0,9993 \ge 0,90$, $\text{F1} = 0,8917$); `train_and_evaluate` devuelve además `curva_roc` (FPR/TPR reales, `_roc_curve_points`) que dibuja la Sala 4.
   - `catboost_adapter.py` (carga de `.cbm` desde HDD) y `shap_adapter.py` (formato S3*).
 - **Notificaciones y LLM (`infrastructure/notifications/`):**
   - `llm_gateway.py`: Conector agnóstico **Gemini Free Tier (Google AI Studio)** con fallback automático a **Ollama (`llama3.2` en GTX 1050)**.
@@ -104,7 +104,9 @@ Mapeadas 1 a 1 con la **Tabla 5** del documento de perfil:
 - **API FastAPI (`src/sentinelnutri/interfaces/api/main.py`):**
   - Endpoints (`15` rutas OpenAPI): `/health`, `/predict`, `/tools/extraer_fuentes`, `/tools/consultar_bd`, `/tools/predecir_riesgo`, `/tools/explicar_riesgo/{ubigeo}`, `/tools/redactar_informe`, `/tools/notificar`, `/hitl/aprobar/{alert_id}`, `/evaluation/metrics`, `/evaluation/parra_luna`, `/evaluation/parra_luna/{ubigeo}`, `/governance/audit`, `/model/status`, `/model/retrain`.
 - **Dashboard Streamlit (`src/sentinelnutri/interfaces/dashboard/`):**
-  - `app.py` y multipágina en `pages/`: `01_S4_S3_Homeostato.py`, `02_S3_Star_Auditoria_SHAP.py`, `03_S2_Coordinacion_Redes.py`, `04_S5_Canal_Algedonico_ODS.py` (con panel MLOps interactivo de reentrenamiento CatBoost), `05_S4_Modelo_Axiologico_Parra_Luna.py`. Todas las Salas incorporan botón `🔄 Actualizar datos ahora` y caché con TTL de `5 min`.
+  - `app.py`: punto de entrada con `st.navigation` (secciones *Resumen* y *Salas MSV*), logo `assets/logo_sentinelnutri.svg` (`st.logo`), botón `Actualizar datos ahora` en la barra lateral y caché con TTL de `5 min` (`init_services`, `get_cached_evaluation_metrics`, `get_cached_parra_luna_bundle`, `build_dashboard_rooms_snapshot`).
+  - `ui.py`: capa de presentación compartida (paleta categórica/estado/divergente/secuencial, CSS responsive, tarjetas KPI simétricas, `page_header`, `callout`, `style_figure`/`show_chart` para Plotly, formato de tablas y descarga CSV).
+  - `pages/`: `00_Inicio.py` (resumen: KPIs, distritos S5, niveles de riesgo y accesos a las Salas), `01_S4_S3_Homeostato.py` (filtro de provincia + solo S5, mapa `Scattermap`), `02_S3_Star_Auditoria_SHAP.py`, `03_S2_Coordinacion_Redes.py` (incluye "Generar y enrutar" recomendación sectorial), `04_S5_Canal_Algedonico_ODS.py` (curva ROC real + panel MLOps de reentrenamiento CatBoost) y `05_S4_Modelo_Axiologico_Parra_Luna.py`. Gráficos en Plotly (`plotly` en `requirements-dev.txt`); tema en `.streamlit/config.toml` (copiado en la imagen Docker).
 - **Flujos n8n (`workflows_n8n/`):**
   - `01_ciclo_supervisor_sentinelnutri.json` (`17` nodos), `02_vigilancia_fallos_scrapers.json` (`2` nodos) y `03_reentrenamiento_periodico_catboost.json` (`6` nodos; total `25` nodos en `3` flujos) + prompts en `workflows_n8n/prompts/`.
 - **Notebooks para Google Colab (`notebooks_colab/`):**
@@ -163,6 +165,8 @@ Generados automáticamente por [`src/sentinelnutri/application/export_artifacts_
 | 2026-12-18 | `52ba276` / `cdada5e` | Mantenimiento de pruebas (`Equipo 2`): el resumen de `tests/run_all_tests.py` indica el equipo detectado por `node_detector` (p. ej. `EQUIPO 2 (DESKTOP-H3C8P9R)`) en vez de un `EQUIPO 1` fijo, y `httpx2>=2.18.1` en `requirements-dev.txt` elimina el `StarletteDeprecationWarning` de `starlette.testclient` (Starlette `1.10`). Suite local y CI GitHub Actions en verde `25/25`. |
 | 2026-12-18 | `0c85164` | CI (`.github/workflows/ci_tests.yml`): `actions/checkout` `v4 -> v7` y `actions/setup-python` `v5 -> v7` (Node 24). Elimina el aviso `DEP0040` de `punycode` (lo cargaba `setup-python@v5`) y el aviso de Node.js 20 obsoleto; ejecución en verde `25/25` sin advertencias. |
 | 2026-12-18 | `4eff2b3` | Git: nuevo `.gitattributes` (`* text=auto eol=lf` + binarios `png`/`jpg`/`pdf`/`docx`/`pptx`/`cbm`) que fija LF en el repo y en la copia de trabajo de ambos equipos, sin depender de `core.autocrlf`; elimina los avisos `LF will be replaced by CRLF`. Contenido versionado sin cambios (ya estaba en LF); CI en verde `25/25`. **Equipo 1:** tras el próximo `git pull`, con `git status` limpio, ejecutar una vez `git rm -r --cached -q . ; git reset --hard` para pasar su copia de trabajo a LF. |
+| 2026-12-18 | `6e0a68e` | Dashboard: rediseño UX/UI responsive con Plotly (`ui.py`, página `00_Inicio.py`, `st.navigation`, logo SVG grande, tarjetas KPI simétricas en todas las Salas, tablas formateadas, filtros por provincia/S5) y **curva ROC real** (`curva_roc` en `catboost_shap_predictor.py`; antes era una curva ilustrativa). Contenedor `sentinelnutri_streamlit_msv` reconstruido y verificado en vivo (`:8501` + enlace público, 6 vistas sin errores en móvil y escritorio). CI en verde `25/25`. |
+| 2026-12-18 | `a24e722` | Scrapers: corrige URLs caídas del catálogo de fuentes (`SIEN_HIS`: `web.ins.gob.pe` con certificado no confiable -> colección INS en gob.pe; `MIDIS_PROGRAMAS`: `sdv.midis.gob.pe` ya no resuelve -> Geoportal GeoMIDIS) y `PORTAL_URL` de `sien_ins_scraper.py`/`midis_playwright.py`. CI en verde `25/25`. |
 
 ### Pendientes Reales del Equipo 2
 - [x] Contenedores Docker levantados y aislados (`postgres`, `api_engine`, `n8n`, `dashboard`, `cloudflared`).
@@ -170,6 +174,8 @@ Generados automáticamente por [`src/sentinelnutri/application/export_artifacts_
 - [x] Workflows n8n operativos y conmutación LLM verificada.
 - [x] Credenciales configuradas en vivo (`GEMINI_API_KEY`, `TELEGRAM_BOT_TOKEN` y `CLOUDFLARE_TUNNEL_TOKEN`).
 - [x] Túnel Nombrado Cloudflare `sentinelnutri-hvc-equipo2` (`7fc719f5-cd65-454f-a9d8-317269c7ebb5`, `remote_config: true`) creado en la cuenta `3lvisarboleda7@gmail.com` y conectado en estado `healthy` (4 conexiones QUIC en `sentinelnutri_cloudflare_tunnel`).
+- [ ] Migrar el stack completo a **Oracle Cloud Always Free** (VM ARM Ampere A1, 4 OCPU / 24 GB) con subdominios gratuitos **DuckDNS** + HTTPS, para que dashboard y `n8n` tengan enlace fijo aunque el Equipo 2 esté apagado (el Equipo 2 pasaría a respaldo). En preparación: creación de cuenta Oracle y reserva de subdominios por el usuario.
+- [ ] Captura del Dashboard rediseñado en el artículo APA 7 y la presentación (las capturas `equipo2_live_*` muestran la versión anterior).
 - [ ] Agregar un dominio propio (zona DNS) en Cloudflare para asociar el Public Hostname permanente (CNAME hacia `7fc719f5-cd65-454f-a9d8-317269c7ebb5.cfargotunnel.com` -> `http://n8n:5678`); mientras tanto `sentinelnutri_quick_tunnel` mantiene activos los webhooks HTTPS HITL.
 
 ---
