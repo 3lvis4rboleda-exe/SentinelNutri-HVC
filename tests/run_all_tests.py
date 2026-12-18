@@ -1,6 +1,7 @@
 """
 Ejecutor de la Suite Completa de Pruebas Unitarias e Integración de SentinelNutri-HVC.
-Funciona directamente con la librería estándar en el Equipo 1 (o con pytest cuando está instalado).
+Funciona directamente con la librería estándar en el Equipo 1 o el Equipo 2 (o con pytest cuando está instalado).
+El mensaje final indica el equipo detectado por `sentinelnutri.config.node_detector`.
 """
 
 from pathlib import Path
@@ -62,6 +63,17 @@ def test_strict_privacy_guard_manual() -> None:
         pass
 
 
+def _detected_node_label() -> str:
+    """Devuelve 'EQUIPO 1' o 'EQUIPO 2' según el detector de nodo; nunca interrumpe la suite."""
+    try:
+        from sentinelnutri.config.node_detector import detect_current_node
+
+        identity = detect_current_node()
+        return f"{identity.node_id.replace('_', ' ')} ({identity.hostname})"
+    except Exception as exc:  # noqa: BLE001 - la etiqueta es informativa
+        return f"EQUIPO NO DETECTADO ({type(exc).__name__})"
+
+
 def main() -> None:
     tests = [
         ("Regla Fija 2: Canal Algedónico S5 (>25%)", test_algedonic_rule_triggers_s5_when_dci_above_25_percent),
@@ -101,7 +113,7 @@ def main() -> None:
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
-    print(f"\n=== TODAS LAS PRUEBAS ({len(tests) + 1}/{len(tests) + 1}) PASARON EXITOSAMENTE EN EL EQUIPO 1 ===")
+    print(f"\n=== TODAS LAS PRUEBAS ({len(tests) + 1}/{len(tests) + 1}) PASARON EXITOSAMENTE EN EL {_detected_node_label()} ===")
 
 
 if __name__ == "__main__":
