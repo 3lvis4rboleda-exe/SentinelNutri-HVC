@@ -4,6 +4,7 @@ uvicorn>=0.30.0
 pydantic>=2.8.0
 python-dotenv>=1.0.1
 httpx>=0.27.0
+httpx2>=2.18.1  # cliente que usa starlette.testclient (evita StarletteDeprecationWarning)
 beautifulsoup4>=4.12.3
 lxml>=5.2.0
 playwright>=1.46.0
