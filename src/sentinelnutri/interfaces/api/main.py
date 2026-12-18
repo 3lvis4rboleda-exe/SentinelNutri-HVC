@@ -30,7 +30,10 @@ from sentinelnutri.application import (
     Tool6NotificarUseCase,
 )
 from sentinelnutri.application.retrain_model_service import RetrainModelUseCase
-from sentinelnutri.domain.rules.fixed_thresholds import ALGEDONIC_DCI_THRESHOLD_PCT
+from sentinelnutri.domain.rules.fixed_thresholds import (
+    ALGEDONIC_DCI_THRESHOLD_PCT,
+    HumanDecisionAlreadyRecordedError,
+)
 from sentinelnutri.domain.rules.parra_luna_axiological import (
     compute_parra_luna_scores,
     evaluate_axiological_governance_rule,
@@ -264,6 +267,9 @@ def create_app(database_url: Optional[str] = None, raw_storage_dir: Optional[str
                 approved=req.approved,
                 approver_name=req.approver_name,
             )
+        except HumanDecisionAlreadyRecordedError as exc:
+            # Regla Fija 3: una decisión humana registrada es definitiva (409 Conflict, no se sobrescribe)
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
         except ValueError as exc:
             status_code = 422 if "approver_name" in str(exc) else 404
             raise HTTPException(status_code=status_code, detail=str(exc)) from exc

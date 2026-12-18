@@ -10,6 +10,7 @@ Publica en el Dashboard Streamlit y envía alertas por Telegram y Gmail respetan
 
 import hashlib
 import json
+import logging
 from typing import Any, Dict, Optional
 from sentinelnutri.domain.entities.alert_msv import ApprovalStatus, MSVAlertReport, MSVChannel
 from sentinelnutri.domain.ports.repository_port import RepositoryPort
@@ -18,6 +19,15 @@ from sentinelnutri.domain.rules.fixed_thresholds import (
     can_publish_to_s3_control,
     evaluate_fixed_algedonic_rule,
 )
+
+logger = logging.getLogger("sentinelnutri.tool6_notificar")
+
+
+def _delivery_summary(adapter: Any, channel_result: Any, delivered_key: str) -> Dict[str, Any]:
+    """Resume un canal de notificación (configurado / entregado) para la respuesta de la API y el log."""
+    configured = adapter is not None and bool(getattr(adapter, "is_configured", channel_result is not None))
+    delivered = bool(channel_result.get(delivered_key)) if isinstance(channel_result, dict) else False
+    return {"configurado": configured, "entregado": delivered}
 
 
 def compute_alert_audit_hash(payload: Dict[str, Any]) -> str:
@@ -54,12 +64,14 @@ class Tool6NotificarUseCase:
         route_decision = evaluate_fixed_algedonic_rule(ubigeo=ubigeo, dci_proyectada_pct=dci_proyectada)
 
         algedonic_dispatched = False
+        telegram_result: Any = None
+        gmail_result: Any = None
         if route_decision.supera_umbral_critico:
             # REGLA FIJA 2: El canal algedónico hacia S5 se dispara SIEMPRE que DCI proyectada > 25%
             initial_status = ApprovalStatus.ALGEDONICO_DIRECTO_S5
             algedonic_dispatched = True
             if self._telegram:
-                self._telegram.send_algedonic_alert_s5(
+                telegram_result = self._telegram.send_algedonic_alert_s5(
                     ubigeo=ubigeo,
                     provincia=provincia,
                     distrito=distrito,
@@ -67,7 +79,7 @@ class Tool6NotificarUseCase:
                     sintesis=str(report_payload.get("sintesis_narrativa_s4", "")),
                 )
             if self._gmail:
-                self._gmail.send_algedonic_email_s5(
+                gmail_result = self._gmail.send_algedonic_email_s5(
                     ubigeo=ubigeo,
                     provincia=provincia,
                     distrito=distrito,
@@ -114,6 +126,27 @@ class Tool6NotificarUseCase:
         alert_entity.huella_auditoria_sha256 = audit_hash
         alert_id = self._repo.save_alert_report(alert_entity)
 
+        notificaciones_s5: Dict[str, Any] = {}
+        if algedonic_dispatched:
+            notificaciones_s5 = {
+                "telegram": _delivery_summary(self._telegram, telegram_result, "delivered_http"),
+                "gmail": _delivery_summary(self._gmail, gmail_result, "delivered_smtp"),
+            }
+            entregado_en_algun_canal = any(c["entregado"] for c in notificaciones_s5.values())
+            notificaciones_s5["entregada_en_algun_canal"] = entregado_en_algun_canal
+            for canal in ("telegram", "gmail"):
+                if notificaciones_s5[canal]["configurado"] and not notificaciones_s5[canal]["entregado"]:
+                    logger.warning(
+                        "Señal algedónica S5 (alerta %s, ubigeo %s) NO entregada por %s.", alert_id, ubigeo, canal
+                    )
+            if not entregado_en_algun_canal:
+                logger.error(
+                    "Señal algedónica S5 (alerta %s, ubigeo %s) sin entrega confirmada en ningún canal; "
+                    "queda registrada en la base de datos y el Dashboard.",
+                    alert_id,
+                    ubigeo,
+                )
+
         return {
             "tool": "notificar",
             "id_alerta": alert_id,
@@ -125,6 +158,7 @@ class Tool6NotificarUseCase:
             "estado_aprobacion_humana": initial_status.value,
             "publicado_en_canal_control_s3": can_publish_to_s3_control(initial_status),
             "huella_auditoria_sha256": audit_hash,
+            "notificaciones_s5": notificaciones_s5,
             "trazabilidad_gobernanza": {
                 "regla_fija_2_umbral_algedonico_pct": ALGEDONIC_DCI_THRESHOLD_PCT,
                 "regla_fija_3_hitl_obligatorio_s3": True,

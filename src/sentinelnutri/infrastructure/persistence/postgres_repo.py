@@ -8,6 +8,10 @@ from sentinelnutri.domain.entities.alert_msv import ApprovalStatus, MSVAlertRepo
 from sentinelnutri.domain.entities.district import DistrictIndicatorRecord, DistrictMetadata
 from sentinelnutri.domain.entities.prediction import DistrictRiskPrediction, RiskLevel, ShapContribution
 from sentinelnutri.domain.ports.repository_port import RepositoryPort
+from sentinelnutri.domain.rules.fixed_thresholds import (
+    HITL_RESOLVABLE_STATUSES,
+    HumanDecisionAlreadyRecordedError,
+)
 
 
 def _now_str() -> str:
@@ -383,15 +387,19 @@ class SqlAlchemyRepository(RepositoryPort):
         approved_by: str,
         resolution_hash: Optional[str] = None,
     ) -> Optional[MSVAlertReport]:
+        resolvable = sorted(st.value for st in HITL_RESOLVABLE_STATUSES)
+        placeholders = ", ".join("?" for _ in resolvable)
         with self._get_conn() as conn:
-            conn.execute(
-                """
+            # Regla Fija 3: actualización condicional y atómica; una decisión humana previa nunca se sobrescribe.
+            cur = conn.execute(
+                f"""
                 UPDATE alertas_y_recomendaciones_msv
                 SET estado_aprobacion_humana = ?, aprobado_por = ?, huella_resolucion_sha256 = ?, fecha_resolucion = ?
-                WHERE id = ?
+                WHERE id = ? AND estado_aprobacion_humana IN ({placeholders})
                 """,
-                (status.value, approved_by, resolution_hash, _now_str(), alert_id),
+                (status.value, approved_by, resolution_hash, _now_str(), alert_id, *resolvable),
             )
+            updated_rows = int(getattr(cur, "rowcount", -1))
             conn.commit()
             row = conn.execute(
                 """
@@ -404,6 +412,12 @@ class SqlAlchemyRepository(RepositoryPort):
             ).fetchone()
             if not row:
                 return None
+            if updated_rows == 0:
+                raise HumanDecisionAlreadyRecordedError(
+                    alert_id=alert_id,
+                    current_status=str(row["estado_aprobacion_humana"]),
+                    decided_by=row["aprobado_por"],
+                )
             return MSVAlertReport(
                 id_alerta=int(row["id"]),
                 ubigeo=row["ubigeo"],

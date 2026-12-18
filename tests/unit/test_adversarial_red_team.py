@@ -432,8 +432,12 @@ def test_red_team_7_dashboard_4_rooms_and_hitl_approver_guard() -> None:
     2. Verifica que la caché de evaluación reduzca drásticamente el tiempo de re-renderizado de la Sala 4.
     3. Verifica que `Tool6NotificarUseCase.resolve_human_approval` rechace nombres de aprobador vacíos
        (`""` o `"   "`) garantizando trazabilidad nominal de la autoridad S3 (GRDS).
+    4. Verifica que una decisión humana ya registrada (APROBADO_S3 / RECHAZADO) sea definitiva
+       (`HumanDecisionAlreadyRecordedError`), que una alerta algedónica S5 aún pueda resolverse en el S3,
+       y que `notificaciones_s5` informe cuando Telegram no entrega la señal algedónica.
     """
     from sentinelnutri.application.tool_1_extraer_fuentes import Tool1ExtraerFuentesUseCase
+    from sentinelnutri.domain.rules.fixed_thresholds import HumanDecisionAlreadyRecordedError
     from sentinelnutri.application.tool_6_notificar import Tool6NotificarUseCase
     from sentinelnutri. infrastructure.scrapers import MultiSourceScraperOrchestrator
     from sentinelnutri.interfaces.dashboard.app import (
@@ -483,6 +487,42 @@ def test_red_team_7_dashboard_4_rooms_and_hitl_approver_guard() -> None:
             except ValueError:
                 rejected = True
             assert rejected is True, f"Debió rechazar approver_name vacío: {blank_name!r}"
+
+        # Regla Fija 3: una decisión humana registrada es definitiva (no se puede revertir ni repetir)
+        approved = tool6.resolve_human_approval(alert_id=alert_id, approved=True, approver_name="Directora GRDS")
+        assert approved["estado_aprobacion_humana"] == "APROBADO_S3"
+        for second_decision in (False, True):
+            try:
+                tool6.resolve_human_approval(
+                    alert_id=alert_id, approved=second_decision, approver_name="Otro responsable S3"
+                )
+                raise AssertionError("Debió impedir cambiar una decisión humana ya registrada.")
+            except HumanDecisionAlreadyRecordedError as exc:
+                assert exc.current_status == "APROBADO_S3"
+        stored = {int(a["id"]): a for a in repo.get_all_alerts()}[alert_id]
+        assert stored["estado_aprobacion_humana"] == "APROBADO_S3"
+        assert stored["aprobado_por"] == "Directora GRDS"
+
+        # Señal S5 con Telegram configurado que NO entrega: la respuesta debe reportarlo (sin fallo silencioso)
+        class _TelegramQueFalla:
+            is_configured = True
+
+            def send_algedonic_alert_s5(self, **_: object) -> dict:
+                return {"channel": "TELEGRAM_S5_ALGEDONICO", "delivered_http": False}
+
+        tool6_s5 = Tool6NotificarUseCase(repo, telegram_notifier=_TelegramQueFalla())
+        s5_res = tool6_s5.execute_dispatch(
+            {"ubigeo": "090411", "provincia": "Castrovirreyna", "distrito": "Santa Ana", "dci_proyectada_pct": 29.3}
+        )
+        assert s5_res["estado_aprobacion_humana"] == "ALGEDONICO_DIRECTO_S5"
+        assert s5_res["notificaciones_s5"]["telegram"] == {"configurado": True, "entregado": False}
+        assert s5_res["notificaciones_s5"]["gmail"]["configurado"] is False
+        assert s5_res["notificaciones_s5"]["entregada_en_algun_canal"] is False
+        # La recomendación de una alerta S5 sigue esperando la decisión humana del S3
+        s5_resuelta = tool6_s5.resolve_human_approval(
+            alert_id=s5_res["id_alerta"], approved=False, approver_name="Directora GRDS"
+        )
+        assert s5_resuelta["estado_aprobacion_humana"] == "RECHAZADO"
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 

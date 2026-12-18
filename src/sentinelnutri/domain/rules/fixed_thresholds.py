@@ -104,3 +104,30 @@ def can_publish_to_s3_control(approval_status: ApprovalStatus) -> bool:
     return approval_status == ApprovalStatus.APROBADO_S3
 
 
+# REGLA FIJA 3 (inmutabilidad): solo se resuelven alertas sin decisión humana previa.
+# `ALGEDONICO_DIRECTO_S5` también es resoluble porque la señal al S5 ya salió y su recomendación
+# sectorial sigue esperando la aprobación humana del S3.
+HITL_RESOLVABLE_STATUSES: frozenset = frozenset(
+    {ApprovalStatus.PENDIENTE_APROBACION, ApprovalStatus.ALGEDONICO_DIRECTO_S5}
+)
+
+
+class HumanDecisionAlreadyRecordedError(ValueError):
+    """La alerta ya tiene una decisión humana registrada (APROBADO_S3 o RECHAZADO) y no puede cambiarse."""
+
+    def __init__(self, alert_id: int, current_status: str, decided_by: str | None = None) -> None:
+        self.alert_id = alert_id
+        self.current_status = current_status
+        self.decided_by = decided_by
+        quien = f" por {decided_by}" if decided_by else ""
+        super().__init__(
+            f"Regla Fija 3 (HITL): la alerta {alert_id} ya tiene una decisión humana registrada "
+            f"({current_status}{quien}); una decisión humana es definitiva y no puede modificarse."
+        )
+
+
+def is_human_decision_resolvable(approval_status: ApprovalStatus) -> bool:
+    """True si la alerta aún espera la decisión humana del S3 (no fue aprobada ni rechazada antes)."""
+    return approval_status in HITL_RESOLVABLE_STATUSES
+
+

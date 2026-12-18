@@ -234,6 +234,7 @@ def _create_postgres_connection_factory(pg_url: str) -> Any:
         def __init__(self, cur: Any, lastrowid: int | None = None) -> None:
             self._cur = cur
             self.lastrowid = lastrowid
+            self.rowcount = int(getattr(cur, "rowcount", -1))
 
         def fetchall(self) -> List[Any]:
             return self._cur.fetchall()

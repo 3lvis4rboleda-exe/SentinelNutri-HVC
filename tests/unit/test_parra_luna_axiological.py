@@ -183,6 +183,14 @@ def test_axiological_governance_rules_and_audit_api() -> None:
         assert r_ok_approver.status_code == 200
         assert len(r_ok_approver.json()["huella_resolucion_sha256"]) == 64
 
+        # Regla Fija 3: la decisión humana ya registrada no puede sobrescribirse (409 Conflict)
+        r_override = client.post(
+            f"/hitl/aprobar/{n_body['id_alerta']}",
+            json={"approved": False, "approver_name": "Otro responsable GRDS"},
+        )
+        assert r_override.status_code == 409
+        assert "definitiva" in r_override.json()["detail"]
+
         # GET /governance/audit consolidado + verificación de persistencia SHA-256 en BD
         r_audit = client.get("/governance/audit")
         assert r_audit.status_code == 200

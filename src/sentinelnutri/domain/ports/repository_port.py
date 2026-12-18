@@ -65,5 +65,10 @@ class RepositoryPort(ABC):
         approved_by: str,
         resolution_hash: Optional[str] = None,
     ) -> Optional[MSVAlertReport]:
-        """Actualiza el estado de aprobación humana (HITL) de una recomendación y su huella SHA-256."""
+        """
+        Actualiza el estado de aprobación humana (HITL) de una recomendación y su huella SHA-256.
+
+        Regla Fija 3: solo resuelve alertas en `HITL_RESOLVABLE_STATUSES`; si la alerta ya fue aprobada
+        o rechazada debe lanzar `HumanDecisionAlreadyRecordedError`. Devuelve `None` si no existe.
+        """
 

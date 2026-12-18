@@ -7,12 +7,21 @@ Clientes de Notificación para los Canales Cibernéticos del MSV:
 
 from email.message import EmailMessage
 import json
+import logging
 import os
 import smtplib
 import ssl
 from typing import Dict, List, Optional
 import urllib.parse
 import urllib.request
+
+logger = logging.getLogger("sentinelnutri.notifications")
+
+
+def _describe_error(exc: Exception) -> str:
+    """Describe un error de red sin exponer la URL (que contiene el token del bot)."""
+    code = getattr(exc, "code", None)
+    return f"{type(exc).__name__}" + (f" HTTP {code}" if code else "")
 
 
 class TelegramNotificationAdapter:
@@ -29,9 +38,15 @@ class TelegramNotificationAdapter:
         ).strip().strip('"')
         self.sent_messages: List[Dict[str, object]] = []
 
+    @property
+    def is_configured(self) -> bool:
+        """True si hay token de bot y chat de destino para enviar mensajes reales."""
+        return bool(self.bot_token) and bool(self.default_chat_id) and "tu_token" not in self.bot_token
+
     def _post_message_to_telegram(self, text: str, chat_id: Optional[str] = None) -> bool:
         target_chat_id = (chat_id or self.default_chat_id).strip()
         if not self.bot_token or not target_chat_id or "tu_token" in self.bot_token:
+            logger.warning("Telegram no configurado (falta TELEGRAM_BOT_TOKEN o chat_id): mensaje no enviado.")
             return False
         url = f"https://api.telegram.org/bot{self.bot_token}/sendMessage"
         payload = json.dumps({"chat_id": target_chat_id, "text": text, "parse_mode": "Markdown"}).encode("utf-8")
@@ -39,14 +54,19 @@ class TelegramNotificationAdapter:
         try:
             with urllib.request.urlopen(req, timeout=8) as response:
                 return response.status == 200
-        except Exception:
+        except Exception as first_exc:
             # Reintento sin markdown por si algún caracter especial rompe el formato
             try:
                 payload_plain = json.dumps({"chat_id": target_chat_id, "text": text}).encode("utf-8")
                 req_plain = urllib.request.Request(url, data=payload_plain, headers={"Content-Type": "application/json"})
                 with urllib.request.urlopen(req_plain, timeout=8) as response:
                     return response.status == 200
-            except Exception:
+            except Exception as retry_exc:
+                logger.warning(
+                    "Telegram rechazó o no recibió el mensaje (intento: %s; reintento sin Markdown: %s).",
+                    _describe_error(first_exc),
+                    _describe_error(retry_exc),
+                )
                 return False
 
     def send_algedonic_alert_s5(
@@ -107,14 +127,18 @@ class GmailNotificationAdapter:
         self.smtp_port = int(os.getenv("GMAIL_SMTP_PORT", "465"))
         self.sent_emails: List[Dict[str, object]] = []
 
+    @property
+    def is_configured(self) -> bool:
+        """True si hay credenciales SMTP reales (usuario y contraseña de aplicación)."""
+        return (
+            bool(self.username)
+            and bool(self.password)
+            and "tu_" not in self.password.lower()
+            and "placeholder" not in self.password.lower()
+        )
+
     def _send_via_smtp_ssl(self, recipient: str, subject: str, body: str) -> bool:
-        if (
-            not self.username
-            or not self.password
-            or not recipient
-            or "tu_" in self.password.lower()
-            or "placeholder" in self.password.lower()
-        ):
+        if not self.is_configured or not recipient:
             return False
         msg = EmailMessage()
         msg["From"] = self.username
@@ -127,7 +151,8 @@ class GmailNotificationAdapter:
                 server.login(self.username, self.password)
                 server.send_message(msg)
             return True
-        except Exception:
+        except Exception as exc:
+            logger.warning("Gmail SMTP no entregó el correo: %s.", _describe_error(exc))
             return False
 
     def send_algedonic_email_s5(
