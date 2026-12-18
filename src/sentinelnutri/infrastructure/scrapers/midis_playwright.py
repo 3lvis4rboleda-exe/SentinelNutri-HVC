@@ -1,5 +1,5 @@
 """
-Scraper 5 — MIDIS con Playwright (REDinforma / InfoMIDIS):
+Scraper 5 — MIDIS con Playwright (Geoportal GeoMIDIS):
 Extrae la cobertura mensual y anual por distrito de los programas sociales adscritos al MIDIS
 en las 7 provincias de Huancavelica: Juntos, Cuna Más y Qali Warma (2014–2024).
 """
@@ -17,9 +17,9 @@ from .base_ethical_scraper import EthicalWebScraperClient
 
 
 class MidisPlaywrightScraper:
-    """Controlador Playwright para los tableros dinámicos de cobertura del MIDIS (REDinforma)."""
+    """Controlador Playwright para los tableros dinámicos de cobertura del MIDIS (Geoportal GeoMIDIS)."""
 
-    PORTAL_URL = "https://sdv.midis.gob.pe/redinforma/"
+    PORTAL_URL = "https://geoportal.midis.gob.pe/"
 
     def __init__(self, client: Optional[EthicalWebScraperClient] = None) -> None:
         self.client = client or EthicalWebScraperClient()

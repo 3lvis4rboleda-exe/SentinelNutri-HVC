@@ -22,7 +22,7 @@ OFFICIAL_SOURCES_CATALOG: List[Dict[str, str]] = [
     {
         "fuente": "SIEN_HIS",
         "subdir": "sien_his",
-        "url": "https://web.ins.gob.pe/es/alimentacion-y-nutricion/vigilancia-alimentaria-y-nutricional/sien-his-huancavelica",
+        "url": "https://www.gob.pe/institucion/ins/colecciones/19333-sala-1-estado-nutricional-del-nino-estado-nutricional-de-ninos-peruanos-menores-de-5-anos",
         "tecnica": "n8n HTTP Request + HTML + pdfplumber (Tablas PDF INS/CENAN)",
         "frecuencia": "Semestral y anual",
     },
@@ -50,8 +50,8 @@ OFFICIAL_SOURCES_CATALOG: List[Dict[str, str]] = [
     {
         "fuente": "MIDIS_PROGRAMAS",
         "subdir": "midis_programas",
-        "url": "https://sdv.midis.gob.pe/redinforma/reporte/cobertura-distrital-huancavelica-juntos-cunamas-qaliwarma",
-        "tecnica": "FastAPI + Playwright (Tableros dinámicos InfoMIDIS / REDinforma)",
+        "url": "https://geoportal.midis.gob.pe/",
+        "tecnica": "FastAPI + Playwright (Geoportal GeoMIDIS: cobertura distrital de programas sociales)",
         "frecuencia": "Mensual",
     },
     {

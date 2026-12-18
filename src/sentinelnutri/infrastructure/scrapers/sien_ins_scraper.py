@@ -25,7 +25,7 @@ from .base_ethical_scraper import EthicalWebScraperClient
 class SienInsScraper:
     """Extractor especializado para publicaciones del INS/CENAN (SIEN-HIS Huancavelica)."""
 
-    PORTAL_URL = "https://web.ins.gob.pe/es/alimentacion-y-nutricion/vigilancia-alimentaria-y-nutricional/sien-his-huancavelica"
+    PORTAL_URL = "https://www.gob.pe/institucion/ins/colecciones/19333-sala-1-estado-nutricional-del-nino-estado-nutricional-de-ninos-peruanos-menores-de-5-anos"
     DATOS_ABIERTOS_URL = "https://www.datosabiertos.gob.pe/dataset/sistema-de-informacion-del-estado-nutricional-sien-his"
 
     def __init__(self, client: Optional[EthicalWebScraperClient] = None) -> None:
