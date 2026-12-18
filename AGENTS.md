@@ -160,6 +160,7 @@ Generados automáticamente por [`src/sentinelnutri/application/export_artifacts_
 | 2026-11-23 | `Equipo 1` | Agrega Subsección `5.2.1` + `Tabla 1` + `Figura 1` (`docs/figures/fig6_estructura_flujo_n8n_msv.png`) con la topología completa de los flujos `n8n` (`17 + 2` nodos y rama `Decline`) en `docs/CAPITULOS_5_6_7_INFORME_FINAL_APA7.{md,pdf}`. |
 | 2026-12-05 | `Equipo 2` | Implementa y verifica en vivo el **reentrenamiento MLOps automático (`n8n` flujo `03` `opYRBODxHhpn9R7J`, `6` nodos) y bajo demanda por usuario** (`retrain_model_service.py`, `POST /model/retrain`, `GET /model/status`, Sala 4 Streamlit, `cli retrain-model`): validación CV-5 longitudinal $X(t) \rightarrow y(t+1)$ sin fuga (`AUC-ROC = 0,9903`, `F1 = 0,9122`, `94,90 %` en `16,53 s`, promoción atómica `catboost_shap_v2_20261205_071626`), botón `🔄 Actualizar datos ahora` + TTL `5 min` en las 5 Salas, suite `25/25 PASS`, artículo APA 7 (`49` pp., `17` figuras con las 6 vistas en vivo del Dashboard explicadas) e informe final PDF sincronizados. |
 | 2026-12-06 | `Equipo 2` | Fix CI GitHub Actions (`cad25d6`: `pandas` + `streamlit` en `requirements-dev.txt` → verde `25/25`) y creación de entregables de sustentación: guión Word de 15 min para 4 expositores (`Guion_Exposicion_15min_SentinelNutri_HVC.docx`, `10` pp.) y presentación PowerPoint (`SentinelNutri_HVC_Presentacion_MSV.pptx`, `17` diapositivas, gráficos editables, esquemas vectoriales, capturas en vivo y `139` animaciones nativas). |
+| 2026-12-18 | `52ba276` / `cdada5e` | Mantenimiento de pruebas (`Equipo 2`): el resumen de `tests/run_all_tests.py` indica el equipo detectado por `node_detector` (p. ej. `EQUIPO 2 (DESKTOP-H3C8P9R)`) en vez de un `EQUIPO 1` fijo, y `httpx2>=2.18.1` en `requirements-dev.txt` elimina el `StarletteDeprecationWarning` de `starlette.testclient` (Starlette `1.10`). Suite local y CI GitHub Actions en verde `25/25`. |
 
 ### Pendientes Reales del Equipo 2
 - [x] Contenedores Docker levantados y aislados (`postgres`, `api_engine`, `n8n`, `dashboard`, `cloudflared`).
@@ -184,7 +185,7 @@ Generados automáticamente por [`src/sentinelnutri/application/export_artifacts_
   ```powershell
   $env:PYTHONPATH="src;."; python -m sentinelnutri.cli export-artifacts
   ```
-- Ejecutar las 25 pruebas unitarias, MLOps, adversariales (Red-Team QA Fases 1–6) y de integración E2E:
+- Ejecutar las 25 pruebas unitarias, MLOps, adversariales (Red-Team QA Fases 1–8) y de integración E2E (el resumen final indica el equipo detectado; requiere `httpx2` de `requirements-dev.txt` para usar `TestClient` sin avisos):
   ```powershell
   $env:PYTHONPATH="src;."; python tests/run_all_tests.py
   ```
