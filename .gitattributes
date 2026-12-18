@@ -1,0 +1,14 @@
+# Finales de línea: LF en el repositorio y en la copia de trabajo de ambos equipos
+# (Equipo 1 y Equipo 2 en Windows, CI en Linux). Evita los avisos
+# "LF will be replaced by CRLF" que genera core.autocrlf=true en Windows.
+* text=auto eol=lf
+
+# Archivos binarios: nunca convertir finales de línea.
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.pdf  binary
+*.docx binary
+*.pptx binary
+*.xlsx binary
+*.cbm  binary
