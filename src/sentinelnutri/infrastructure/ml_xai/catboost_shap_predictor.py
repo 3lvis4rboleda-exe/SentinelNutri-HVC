@@ -39,6 +39,37 @@ FEATURE_METADATA: List[Tuple[str, str, float, float]] = [
 ]
 
 
+def _roc_curve_points(
+    y_true: np.ndarray, y_scores: np.ndarray, max_points: int = 200
+) -> Dict[str, List[float]]:
+    """
+    Puntos reales (FPR, TPR) de la curva ROC calculados sobre las mismas etiquetas y
+    probabilidades que el AUC-ROC reportado. Se submuestrean a `max_points` para el Dashboard.
+    """
+    n_pos = int(np.sum(y_true == 1))
+    n_neg = int(np.sum(y_true == 0))
+    if n_pos == 0 or n_neg == 0:
+        return {"fpr": [0.0, 1.0], "tpr": [0.0, 1.0]}
+
+    order = np.argsort(-y_scores, kind="mergesort")
+    scores_sorted = y_scores[order]
+    labels_sorted = y_true[order]
+    # Un punto por umbral distinto (último índice de cada bloque de puntajes empatados).
+    last_of_block = np.r_[np.diff(scores_sorted) != 0, True]
+    tps = np.cumsum(labels_sorted == 1)[last_of_block]
+    fps = np.cumsum(labels_sorted == 0)[last_of_block]
+    fpr = np.r_[0.0, fps / n_neg]
+    tpr = np.r_[0.0, tps / n_pos]
+
+    if len(fpr) > max_points:
+        idx = np.unique(np.linspace(0, len(fpr) - 1, max_points).round().astype(int))
+        fpr, tpr = fpr[idx], tpr[idx]
+    return {
+        "fpr": [round(float(v), 4) for v in fpr],
+        "tpr": [round(float(v), 4) for v in tpr],
+    }
+
+
 class CatBoostShapPredictor(PredictorPort):
     """Implementación del Atenuador de Variedad Ambiental (CatBoost + SHAP)."""
 
@@ -223,6 +254,7 @@ class CatBoostShapPredictor(PredictorPort):
                 "cumple_meta_auc_090": auc_roc >= 0.90,
             },
             "matriz_confusion": {"tp": tp, "tn": tn, "fp": fp, "fn": fn},
+            "curva_roc": _roc_curve_points(y_true_arr, y_scores_arr),
             "exactitud_por_provincia": precision_provincial,
             "importancia_global_shap": ranking_shap_global,
         }

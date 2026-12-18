@@ -1,18 +1,34 @@
-"""Vista 1 del Dashboard Streamlit: Homeostato S3-S4 (Control vs. Inteligencia)."""
+"""Sala 1 del Dashboard: Homeostato S3-S4 (situación actual vs. proyección del Sistema 4)."""
 
-import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
+import plotly.graph_objects as go
 import streamlit as st
 
-from sentinelnutri.interfaces.dashboard.app import init_services, render_refresh_sidebar
+from sentinelnutri.interfaces.dashboard.app import init_services
+from sentinelnutri.interfaces.dashboard.ui import (
+    RIESGO_COLOR,
+    RIESGO_ETIQUETA,
+    RIESGO_ORDEN,
+    SERIES,
+    UMBRAL_S5_PCT,
+    add_threshold,
+    download_csv,
+    fmt_delta_pp,
+    fmt_pct,
+    page_header,
+    riesgo_table_style,
+    show_chart,
+    style_figure,
+)
 
-st.set_page_config(page_title="Homeostato S3-S4 | SentinelNutri-HVC", page_icon="📊", layout="wide")
 repo, _, _, tool3, _, _, _ = init_services()
-render_refresh_sidebar()
 
-st.header("📊 Homeostato S3–S4: Estado Actual (S3) vs. Proyecciones del Sistema 4")
-st.caption("Comparativa territorial de los 100 distritos de las 7 provincias de Huancavelica y umbral algedónico (25,0 %).")
+page_header(
+    "Sala 1 · Homeostato S3–S4",
+    "Situación actual frente a la proyección",
+    "Compara la DCI actual (S3, control) con la proyectada por el modelo (S4, inteligencia) "
+    f"y marca los distritos que cruzan el umbral algedónico de {fmt_pct(UMBRAL_S5_PCT)}.",
+)
 
 preds = repo.get_latest_predictions()
 if not preds:
@@ -20,7 +36,6 @@ if not preds:
     preds = repo.get_latest_predictions()
 
 districts_meta = {d.ubigeo: d for d in repo.get_all_districts()}
-
 df_preds = pd.DataFrame(
     [
         {
@@ -40,80 +55,115 @@ df_preds = pd.DataFrame(
     ]
 )
 
-prov_filter_options = ["Todas las Provincias (100 Distritos)"] + sorted(df_preds["provincia"].unique().tolist())
-selected_prov = st.selectbox("Filtrar por Red Provincial de Salud (Coordinación S2):", prov_filter_options, index=0)
-df_view = df_preds if selected_prov.startswith("Todas") else df_preds[df_preds["provincia"] == selected_prov]
+# --- Filtro único que gobierna toda la vista -------------------------------------------
+TODAS = "Todas las provincias"
+provincias = sorted(df_preds["provincia"].unique().tolist())
+f1, f2 = st.columns([1, 2])
+selected_prov = f1.selectbox("Provincia (red de salud)", [TODAS] + provincias, index=0)
+solo_s5 = f2.toggle("Mostrar solo distritos en alerta S5", value=False)
 
-col1, col2 = st.columns([1.4, 1])
+df_view = df_preds if selected_prov == TODAS else df_preds[df_preds["provincia"] == selected_prov]
+if solo_s5:
+    df_view = df_view[df_view["algedonico"]]
 
-with col1:
-    prov_agg = (
-        df_preds.groupby("provincia")
-        .agg(
-            dci_actual_mean=("dci_actual", "mean"),
-            dci_proj_mean=("dci_proyectada", "mean"),
-            dci_proj_max=("dci_proyectada", "max"),
+n = len(df_view)
+act = float(df_view["dci_actual"].mean()) if n else 0.0
+proj = float(df_view["dci_proyectada"].mean()) if n else 0.0
+k1, k2, k3, k4 = st.columns(4)
+k1.metric("Distritos en la vista", f"{n}", border=True, height="stretch")
+k2.metric("DCI actual promedio (S3)", fmt_pct(act), border=True, height="stretch")
+k3.metric("DCI proyectada promedio (S4)", fmt_pct(proj), fmt_delta_pp(proj - act), delta_color="inverse", border=True, height="stretch")
+k4.metric("En alerta S5", f"{int(df_view['algedonico'].sum())}", border=True, height="stretch")
+
+if df_view.empty:
+    st.info("No hay distritos que cumplan el filtro.")
+    st.stop()
+
+col_bar, col_map = st.columns([1.35, 1], gap="large")
+
+with col_bar:
+    if selected_prov == TODAS and not solo_s5:
+        st.markdown("##### DCI por provincia")
+        agg = (
+            df_view.groupby("provincia")
+            .agg(actual=("dci_actual", "mean"), proyectada=("dci_proyectada", "mean"), maximo=("dci_proyectada", "max"))
+            .reset_index()
+            .sort_values("proyectada", ascending=False)
         )
-        .reset_index()
-    )
-    fig, ax = plt.subplots(figsize=(7.5, 4.2), dpi=130)
-    x = np.arange(len(prov_agg["provincia"]))
-    width = 0.26
-    ax.bar(x - width, prov_agg["dci_actual_mean"], width, label="DCI Actual S3 (%)", color="#3498db")
-    ax.bar(x, prov_agg["dci_proj_mean"], width, label="DCI Proyectada S4 (%)", color="#f39c12")
-    ax.bar(x + width, prov_agg["dci_proj_max"], width, label="Máximo Distrital S4 (%)", color="#e74c3c")
-    ax.axhline(25.0, color="#c0392b", linestyle="--", linewidth=1.5, label="Umbral Crítico S5 (25.0%)")
-    ax.set_xticks(x)
-    ax.set_xticklabels(prov_agg["provincia"], rotation=25, ha="right", fontsize=8.5)
-    ax.set_ylabel("Prevalencia DCI (%)", fontsize=9)
-    ax.set_title("Balance Homeostático S3–S4 por Provincia", fontsize=10, fontweight="bold")
-    ax.legend(fontsize=7.5)
-    ax.grid(axis="y", linestyle="--", alpha=0.3)
-    plt.tight_layout()
-    st.pyplot(fig)
-    plt.close(fig)
+        x = agg["provincia"]
+        custom, extra_tpl = agg["maximo"], "Máximo distrital: %{customdata:.1f} %"
+    else:
+        st.markdown(f"##### DCI por distrito · {selected_prov if selected_prov != TODAS else 'alerta S5'}")
+        agg = df_view.sort_values("dci_proyectada", ascending=False).rename(
+            columns={"dci_actual": "actual", "dci_proyectada": "proyectada"}
+        )
+        x = agg["distrito"]
+        custom, extra_tpl = agg["provincia"], "Provincia: %{customdata}"
 
-with col2:
-    fig_map, ax_map = plt.subplots(figsize=(5.5, 4.2), dpi=130)
-    sc = ax_map.scatter(
-        df_view["lon"],
-        df_view["lat"],
-        c=df_view["dci_proyectada"],
-        cmap="RdYlGn_r",
-        s=45 + (df_view["dci_proyectada"] - 10).clip(lower=0) * 3,
-        alpha=0.85,
-        edgecolors="#2c3e50",
-        linewidths=0.5,
-    )
-    cbar = plt.colorbar(sc, ax=ax_map)
-    cbar.set_label("DCI Proyectada S4 (%)", fontsize=8)
-    crit = df_view[df_view["algedonico"]]
-    if not crit.empty:
-        ax_map.scatter(crit["lon"], crit["lat"], facecolors="none", edgecolors="#8b0000", s=140, linewidths=1.6, label="Alerta S5 (>25%)")
-        ax_map.legend(fontsize=7.5, loc="lower left")
-    ax_map.set_title(f"Mapa Territorial de Riesgo ({len(df_view)} Distritos)", fontsize=10, fontweight="bold")
-    ax_map.set_xlabel("Longitud", fontsize=8)
-    ax_map.set_ylabel("Latitud", fontsize=8)
-    ax_map.grid(True, linestyle="--", alpha=0.25)
-    plt.tight_layout()
-    st.pyplot(fig_map)
-    plt.close(fig_map)
+    fig = go.Figure()
+    fig.add_bar(x=x, y=agg["actual"], name="Actual (S3)", marker=dict(color=SERIES[0], cornerradius=4),
+                hovertemplate="%{x}<br>Actual: %{y:.1f} %<extra></extra>")
+    fig.add_bar(x=x, y=agg["proyectada"], name="Proyectada (S4)", marker=dict(color=SERIES[1], cornerradius=4),
+                customdata=custom, hovertemplate="%{x}<br>Proyectada: %{y:.1f} %<br>" + extra_tpl + "<extra></extra>")
+    if selected_prov == TODAS and not solo_s5:
+        fig.add_scatter(x=x, y=agg["maximo"], mode="markers", name="Máximo distrital (S4)",
+                        marker=dict(symbol="diamond", size=10, color=SERIES[2], line=dict(color="white", width=2)),
+                        hovertemplate="%{x}<br>Máximo distrital: %{y:.1f} %<extra></extra>")
+    add_threshold(fig)
+    style_figure(fig, height=400)
+    fig.update_layout(barmode="group", bargap=0.7 if len(agg) <= 2 else 0.5 if len(agg) <= 4 else 0.28)
+    fig.update_yaxes(title="DCI (%)", rangemode="tozero")
+    show_chart(fig, key="s1_bar")
 
+with col_map:
+    st.markdown("##### Mapa de riesgo")
+    fig_map = go.Figure()
+    for nivel in RIESGO_ORDEN:
+        sub = df_view[df_view["riesgo"] == nivel]
+        if sub.empty:
+            continue
+        fig_map.add_trace(
+            go.Scattermap(
+                lat=sub["lat"], lon=sub["lon"], mode="markers", name=RIESGO_ETIQUETA[nivel],
+                marker=dict(size=(8 + (sub["dci_proyectada"] - 10).clip(lower=0) * 0.7).tolist(),
+                            color=RIESGO_COLOR[nivel], opacity=0.9),
+                customdata=sub[["distrito", "provincia", "dci_actual", "dci_proyectada"]].values,
+                hovertemplate="<b>%{customdata[0]}</b> · %{customdata[1]}<br>"
+                "Actual: %{customdata[2]:.1f} %<br>Proyectada: %{customdata[3]:.1f} %<extra>"
+                + RIESGO_ETIQUETA[nivel] + "</extra>",
+            )
+        )
+    fig_map.update_layout(
+        map=dict(style="carto-positron", center=dict(lat=float(df_view["lat"].mean()), lon=float(df_view["lon"].mean())),
+                 zoom=7.2 if selected_prov == TODAS and not solo_s5 else 8.2),
+    )
+    style_figure(fig_map, height=400)
+    fig_map.update_layout(margin=dict(l=0, r=0, t=36, b=0))
+    show_chart(fig_map, key="s1_map")
+    st.caption("Tamaño del punto: DCI proyectada. Color: nivel de riesgo.")
+
+st.markdown("##### Detalle por distrito")
+tabla = df_view.sort_values("dci_proyectada", ascending=False)[
+    ["ubigeo", "provincia", "distrito", "red_salud", "altitud", "dci_actual", "dci_proyectada", "riesgo", "algedonico"]
+].copy()
+tabla["riesgo"] = tabla["riesgo"].map(RIESGO_ETIQUETA)
 st.dataframe(
-    df_view[
-        ["ubigeo", "provincia", "distrito", "red_salud", "altitud", "dci_actual", "dci_proyectada", "riesgo", "algedonico"]
-    ].rename(
-        columns={
-            "ubigeo": "Ubigeo",
-            "provincia": "Provincia",
-            "distrito": "Distrito",
-            "red_salud": "Red de Salud",
-            "altitud": "Altitud (msnm)",
-            "dci_actual": "DCI Actual S3 (%)",
-            "dci_proyectada": "DCI Proyectada S4 (%)",
-            "riesgo": "Nivel de Riesgo",
-            "algedonico": "Supera Umbral Algedónico (25%)",
-        }
-    ),
+    riesgo_table_style(tabla, "riesgo"),
+    hide_index=True,
     use_container_width=True,
+    height=min(420, 38 + 35 * len(tabla)),
+    column_config={
+        "ubigeo": st.column_config.TextColumn("Ubigeo", width="small"),
+        "provincia": "Provincia",
+        "distrito": "Distrito",
+        "red_salud": "Red de salud",
+        "altitud": st.column_config.NumberColumn("Altitud (msnm)", format="%d"),
+        "dci_actual": st.column_config.NumberColumn("DCI actual (S3)", format="%.1f %%"),
+        "dci_proyectada": st.column_config.ProgressColumn(
+            "DCI proyectada (S4)", format="%.1f %%", min_value=0.0, max_value=max(40.0, float(tabla["dci_proyectada"].max()))
+        ),
+        "riesgo": "Nivel de riesgo",
+        "algedonico": st.column_config.CheckboxColumn("Alerta S5"),
+    },
 )
+download_csv(tabla, "homeostato_s3_s4.csv")

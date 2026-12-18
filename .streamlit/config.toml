@@ -1,0 +1,20 @@
+# Tema del Dashboard SentinelNutri-HVC (paleta validada en src/sentinelnutri/interfaces/dashboard/ui.py).
+[theme]
+base = "light"
+primaryColor = "#2370cd"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f5f7fa"
+textColor = "#191919"
+borderColor = "#e3e6ea"
+showWidgetBorder = true
+baseRadius = "0.5rem"
+font = "sans-serif"
+
+[client]
+toolbarMode = "viewer"
+
+[server]
+runOnSave = false
+
+[browser]
+gatherUsageStats = false

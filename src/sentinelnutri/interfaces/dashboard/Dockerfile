@@ -7,6 +7,7 @@ RUN pip install --no-cache-dir -r requirements.txt && \
     useradd -m -u 1000 sentinel
 
 COPY src/ ./src/
+COPY .streamlit/ ./.streamlit/
 RUN chown -R sentinel:sentinel /app
 ENV PYTHONPATH=/app/src
 
