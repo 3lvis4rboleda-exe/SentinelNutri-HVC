@@ -11,14 +11,14 @@
 **SentinelNutri-HVC** se integra al **Sistema 4 (Inteligencia)** del Gobierno Regional de Huancavelica (**GORE-HVC**, Nivel 1 del MSV) para resolver la patología de *parálisis por análisis* y el desbalance de variedad frente a la **Desnutrición Crónica Infantil (DCI: 20,3 % en 2025 vs. 12,1 % nacional)**.
 
 Combina cuatro estilos arquitectónicos modernos con **costo de licencias igual a cero**:
-1. **Microservicios Contenedorizados (`Docker Compose`):** `n8n`, `FastAPI + Playwright`, `PostgreSQL`, `Streamlit`, `Cloudflare Tunnel` y `Ollama` (respaldo local acelerado por GPU).
+1. **Microservicios Contenedorizados (`Docker Compose`):** `n8n`, `FastAPI + Playwright`, `PostgreSQL`, `Streamlit`, `Cloudflare Tunnel` y `Ollama` (LLM principal local acelerado por la GPU GTX 1050).
 2. **Arquitectura Orientada a Eventos (`EDA`) + Aprobación Humana (`HITL`):** Reacciona a eventos semanales (`Schedule Trigger`), cambios en portales públicos (`SHA-256`), excesos de umbral crítico (`DCI proyectada > 25 %`) y aprobaciones humanas desde el celular vía HTTPS seguro (**Cloudflare Tunnel**).
-3. **Arquitectura Agéntica de Supervisor con 6 Herramientas y 4 Reglas Fijas Cibernético-Axiológicas:** Un **Agente Supervisor** en `n8n` (conectado a **Ollama Llama 3.2 en GTX 1050** y **Gemini Free Tier**) decide el orden de ejecución de **6 herramientas** (`extraer_fuentes`, `consultar_bd`, `predecir_riesgo`, `explicar_riesgo`, `redactar_informe`, `notificar`), mientras que **4 decisiones críticas quedan en reglas fijas deterministas**:
+3. **Arquitectura Agéntica de Supervisor con 6 Herramientas y 4 Reglas Fijas Cibernético-Axiológicas:** Un **Agente Supervisor** en `n8n` (con **Ollama Llama 3.2 en la GTX 1050 como modelo principal** y **Gemini Free Tier como respaldo**) decide el orden de ejecución de **6 herramientas** (`extraer_fuentes`, `consultar_bd`, `predecir_riesgo`, `explicar_riesgo`, `redactar_informe`, `notificar`), mientras que **4 decisiones críticas quedan en reglas fijas deterministas**:
    - **Regla Fija 1 (Predicción):** El riesgo numérico lo calcula **CatBoost** (`/predict`), nunca el LLM.
    - **Regla Fija 2 (Canal Algedónico S1/S4 $\rightarrow$ S5):** Si `DCI proyectada > 25 %`, un nodo `IF` envía **siempre** una señal algedónica al **Consejo Regional (S5)** por Telegram y Gmail SMTP SSL con huella `SHA-256`.
    - **Regla Fija 3 (Aprobación Humana $\rightarrow$ S3):** Ninguna recomendación llega al **Canal de Control (S3 - Gerencia Regional de Desarrollo Social)** sin antes recibir aprobación nominal (`approver_name >= 3` chars) por Telegram (`sendAndWait`, incluyendo rama `Decline -> RECHAZADO`) con huella `SHA-256` persistida en PostgreSQL.
    - **Regla Fija 4 (Equilibrio Axiológico PRVU — Parra Luna, 2017, 2018):** Evalúa determinísticamente el $\text{ISDH}_{\text{HVC}} = Y / X$ sobre 6 dimensiones pertinentes (`S`, `RM`, `Se`, `CO`, `JD`, `CN`) y denominador $X = 1 + (100 - \text{Ejec. PAN})/100$, detectando *espejismos asistenciales*, *alertas tempranas pre-algedónicas* y mapeando el cuello de botella PRVU a su OEI/ODS.
-4. **Clean / Hexagonal Architecture + MLOps Longitudinal + Cookiecutter Data Science:** Separación estricta entre `domain`, `application`, `infrastructure` e `interfaces` (`15` rutas OpenAPI en FastAPI `:8000` incluyendo `/model/status` y `/model/retrain`, `3` flujos / `25` nodos activos en `n8n`, `5` Salas interactivas en Streamlit `:8501` con refresco TTL `5 min` y panel MLOps en Sala 4, validado con `25/25` pruebas automatizadas).
+4. **Clean / Hexagonal Architecture + MLOps Longitudinal + Cookiecutter Data Science:** Separación estricta entre `domain`, `application`, `infrastructure` e `interfaces` (`15` rutas OpenAPI en FastAPI `:8000` incluyendo `/model/status` y `/model/retrain`, `3` flujos / `25` nodos publicados y activos en `n8n`, Dashboard Streamlit `:8501` con página de Inicio + `5` Salas interactivas responsive (Plotly, curva ROC real, refresco TTL `5 min` y panel MLOps en Sala 4), validado con `25/25` pruebas automatizadas y `3` casos de uso E2E en vivo).
 
 ---
 
@@ -43,9 +43,13 @@ SentinelNutri-HVC/
 │   ├── application/         # Las 6 Herramientas del Agente Supervisor (Casos de Uso)
 │   ├── infrastructure/      # Adaptadores: PostgreSQL/SQLite, Scrapers (SIEN, ENDES, INEI, MEF, MIDIS, SENAMHI), CatBoost, SHAP
 │   └── interfaces/          # Microservicio REST FastAPI (:8000) y Dashboard Cibernético Streamlit (:8501)
-├── workflows_n8n/           # Flujos JSON importables en n8n (Agente Supervisor + Reglas Fijas + Alerta de Fallo de Scraper)
+├── workflows_n8n/           # 3 flujos JSON de n8n (Ciclo Supervisor, Vigilancia de fallos, Reentrenamiento MLOps) + prompts
 ├── notebooks_colab/         # Notebooks para Google Colab (Backfill 2014-2024, Entrenamiento CatBoost+SHAP y Evaluación XAI)
-└── tests/                   # Suite de pruebas unitarias e integrales (pytest)
+├── scripts/                 # Casos de uso E2E en vivo, ensayo del flujo, perfil Parra Luna y exportación del informe PDF
+├── data/exports/            # Panel 2014-2024 (1 100 filas), métricas, matriz OEI/ODS y perfil axiológico PRVU
+├── docs/                    # Capítulos 5-7, casos de uso E2E, guía paso a paso, arquitectura y figuras (300 DPI + capturas en vivo)
+├── entregables/             # Artículo APA 7, informe de casos de uso E2E, enlaces de acceso, guion y presentación
+└── tests/                   # Suite de 25 pruebas unitarias, MLOps, Red-Team y de integración
 ```
 
 ---
@@ -87,5 +91,26 @@ docker compose -p sentinelnutri -f deploy/docker-compose.equipo2.yml --env-file 
 # 4. Verificar Cloudflare Tunnel (Túnel Nombrado sentinelnutri-hvc-equipo2 o Quick Tunnel) y respaldo PostgreSQL -> HDD
 .\deploy\scripts_equipo2\03_setup_cloudflare_tunnel.ps1
 .\deploy\scripts_equipo2\04_backup_postgres_to_hdd.ps1
+
+# 5. Ejecutar los 3 casos de uso end-to-end contra el stack en vivo (crea alertas marcadas [PRUEBA E2E])
+$env:PYTHONIOENCODING="utf-8"; python scripts/casos_uso_e2e_msv.py --json e2e_resultado.json
 ```
+
+---
+
+## 5. Acceso en Vivo, Documentación y Entregables
+
+- **Enlaces de acceso para el profesor:** [`entregables/SentinelNutri_HVC_Enlaces_de_Acceso.docx`](entregables/SentinelNutri_HVC_Enlaces_de_Acceso.docx) reúne el Dashboard (Inicio + 5 Salas), `n8n`, el bot de Telegram [`@SentinelNutri_bot`](https://t.me/SentinelNutri_bot), el repositorio, los entregables, los notebooks de Colab y los datos exportados. Los enlaces públicos del Dashboard y de `n8n` usan *Quick Tunnels* de Cloudflare (`trycloudflare.com`): son temporales y requieren que el Equipo 2 esté encendido.
+- **Casos de uso E2E:** [`docs/CASOS_DE_USO_E2E.md`](docs/CASOS_DE_USO_E2E.md) y el informe APA 7 [`entregables/casos_uso/`](entregables/casos_uso/) documentan los 6 casos (alerta algedónica S5, recomendación S3 con HITL y Ley 29733, MLOps, ciclo semanal en `n8n`, vigilancia de fallos y Dashboard), con capturas en vivo del Dashboard, `n8n` y Telegram, incluidas una aprobación y un rechazo humano reales.
+- **Artículo y sustentación:** [`entregables/articulo/`](entregables/articulo/) (artículo APA 7, `49` pp.) y [`entregables/presentacion/`](entregables/presentacion/) (guion de 15 min y presentación de `17` diapositivas).
+- **Arquitectura:** [`docs/arquitectura_sentinelnutri_hvc.html`](docs/arquitectura_sentinelnutri_hvc.html) y [`docs/figures/`](docs/figures/).
+
+---
+
+## 6. Estado Actual y Limitaciones (MVP)
+
+- **Fuentes de datos calibradas en código:** la vigilancia semanal calcula huellas `SHA-256` y registra cargas, pero los indicadores de los 100 distritos (2014–2024) se generan calibrados en código; todavía no se descargan en vivo desde los portales del Estado (SIEN-HIS, ENDES, INEI, MEF, MIDIS, SENAMHI).
+- **Bot de Telegram solo de envío:** notifica alertas S5 y solicita la aprobación HITL S3 (botones *Approve/Decline*), pero no recibe comandos. Hoy envía a un chat privado; abrir las alertas S5 en un canal público queda para después de la sustentación.
+- **Disponibilidad:** todo el stack corre en el Equipo 2; si se apaga, los enlaces públicos dejan de responder. Plan: migrar a una VM **Oracle Cloud Always Free** (reserva automática de capacidad en curso, São Paulo) y asociar un **dominio propio en Cloudflare** al túnel nombrado `sentinelnutri-hvc-equipo2` para tener enlaces fijos.
+- **Gmail SMTP:** implementado en el código, pendiente de configurar credenciales en el Equipo 2.
 
