@@ -24,6 +24,18 @@ def _describe_error(exc: Exception) -> str:
     return f"{type(exc).__name__}" + (f" HTTP {code}" if code else "")
 
 
+def _md(value: object) -> str:
+    """
+    Escapa un valor dinámico para el Markdown clásico de Telegram (`_`, `*`, `` ` ``, `[`).
+    Sin esto, un texto como «S5_ALGEDONICO» deja una entidad sin cerrar: Telegram rechaza el
+    mensaje y el reintento en texto plano muestra los asteriscos y acentos graves literales.
+    """
+    text = str(value)
+    for ch in ("\\", "_", "*", "`", "["):
+        text = text.replace(ch, "\\" + ch)
+    return text
+
+
 class TelegramNotificationAdapter:
     """Adaptador de Telegram Bot API con envío HTTP real y fallback de trazabilidad."""
 
@@ -80,9 +92,9 @@ class TelegramNotificationAdapter:
     ) -> Dict[str, object]:
         message = (
             f"🚨 *[SEÑAL ALGEDÓNICA S1/S4 -> S5 CONSEJO REGIONAL HVC]*\n\n"
-            f"📍 *Distrito:* {distrito} ({provincia} - Ubigeo `{ubigeo}`)\n"
+            f"📍 *Distrito:* {_md(distrito)} ({_md(provincia)} - Ubigeo `{ubigeo}`)\n"
             f"📈 *DCI Proyectada:* `{dci_proyectada_pct:.2f}%` (Supera umbral crítico de 25.0%)\n"
-            f"📋 *Diagnóstico S4:* {sintesis}\n\n"
+            f"📋 *Diagnóstico S4:* {_md(sintesis)}\n\n"
             f"_Canal Algedónico Directo (Beer, 1979) · Sin intermediación humana_"
         )
         delivered = self._post_message_to_telegram(message, chat_id=chat_id or os.getenv("TELEGRAM_CHAT_ID_S5_CONSEJO"))
@@ -102,9 +114,9 @@ class TelegramNotificationAdapter:
     ) -> Dict[str, object]:
         message = (
             f"⚠️ *[AUTODIAGNÓSTICO S4 · FALLO DE EXTRACCIÓN]*\n\n"
-            f"🌐 *Fuente:* {fuente}\n"
-            f"🔗 *URL:* {url}\n"
-            f"🛠 *Detalle:* `{detalle_error}`"
+            f"🌐 *Fuente:* {_md(fuente)}\n"
+            f"🔗 *URL:* {_md(url)}\n"
+            f"🛠 *Detalle:* `{str(detalle_error).replace('`', chr(39))}`"
         )
         delivered = self._post_message_to_telegram(message, chat_id=chat_id or os.getenv("TELEGRAM_CHAT_ID_ADMIN_TECH"))
         entry = {

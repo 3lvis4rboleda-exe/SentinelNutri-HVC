@@ -376,6 +376,18 @@ def test_red_team_6_n8n_workflows_structural_and_rules_audit() -> None:
                     assert edge["node"] in nodes_w1, f"Nodo destino inexistente en connections: {edge['node']}"
 
     # Verificar el Nodo IF de la Regla Fija 2 (DCI proyectada > 25.0)
+    # Decisión de diseño: Ollama local (GTX 1050) es el modelo principal del Agente (puerto 0) y Gemini el respaldo (puerto 1)
+    llm_ports = {
+        src: edges[0][0]["index"]
+        for src, branches in conns_w1.items()
+        for kind, edges in branches.items()
+        if kind == "ai_languageModel"
+    }
+    gemini_src = next(k for k in llm_ports if nodes_w1[k]["type"].endswith("lmChatGoogleGemini"))
+    ollama_src = next(k for k in llm_ports if nodes_w1[k]["type"].endswith("lmChatOllama"))
+    assert llm_ports[ollama_src] == 0, "Ollama debe estar conectado como Chat Model principal (índice 0)."
+    assert llm_ports[gemini_src] == 1, "Gemini debe estar conectado como Fallback Model (índice 1)."
+
     if_node = nodes_w1["Regla Fija 2: Nodo IF · Umbral de Riesgo (DCI proyectada > 25% -> S5)"]
     num_cond = if_node["parameters"]["conditions"]["number"][0]
     assert num_cond["operation"] == "larger"
@@ -421,6 +433,20 @@ def test_red_team_6_n8n_workflows_structural_and_rules_audit() -> None:
                     assert edge["node"] in nodes_w3
     retrain_node = nodes_w3["Paso 2: Reentrenar CatBoost CV-5 y Compuerta AUC (POST /model/retrain)"]
     assert "/model/retrain" in retrain_node["parameters"]["url"]
+
+    # 4. Mensajes de Telegram legibles: los sendMessage usan HTML (valores escapados) y sin pie publicitario,
+    #    y el mensaje HITL (Markdown fijo de sendAndWait) no deja `_`, `*`, `[` o `]` de los valores dinámicos.
+    for wf in (w1, w2, w3):
+        for node in wf["nodes"]:
+            if node["type"].endswith(".telegram") and node["parameters"].get("operation") == "sendMessage":
+                extra = node["parameters"].get("additionalFields", {})
+                assert extra.get("parse_mode") == "HTML", f"{node['name']}: debe enviar en modo HTML"
+                assert extra.get("appendAttribution") is False, f"{node['name']}: sin pie de n8n"
+                assert "&lt;" in node["parameters"]["text"], f"{node['name']}: debe escapar los valores en HTML"
+    assert "replace(/[_*`\\[\\]]/g" in hitl_node["parameters"]["message"]
+    assert "Principal" in nodes_w1[ollama_src]["name"] and "Respaldo" in nodes_w1[gemini_src]["name"], (
+        "Los nombres de los nodos de modelo deben reflejar su rol (Ollama principal, Gemini respaldo)."
+    )
 
 
 def test_red_team_7_dashboard_4_rooms_and_hitl_approver_guard() -> None:
@@ -523,6 +549,34 @@ def test_red_team_7_dashboard_4_rooms_and_hitl_approver_guard() -> None:
             alert_id=s5_res["id_alerta"], approved=False, approver_name="Directora GRDS"
         )
         assert s5_resuelta["estado_aprobacion_humana"] == "RECHAZADO"
+
+        # Telegram (Markdown clásico): los valores dinámicos se escapan para que el mensaje no se rechace
+        # ni se reenvíe en texto plano con asteriscos literales (p. ej. «S5_ALGEDONICO», «S3*»).
+        from sentinelnutri.infrastructure.notifications.telegram_gmail_clients import TelegramNotificationAdapter
+
+        tg = TelegramNotificationAdapter(bot_token="", default_chat_id="")
+        entry = tg.send_algedonic_alert_s5(
+            ubigeo="090411", provincia="Castrovirreyna", distrito="Santa Ana", dci_proyectada_pct=29.29,
+            sintesis="Proyección 29.3 % (S5_ALGEDONICO). Auditoría SHAP - S3* [XAI]",
+        )
+        assert "S5\\_ALGEDONICO" in entry["message"] and "S3\\*" in entry["message"] and "\\[XAI" in entry["message"]
+
+        # Herramienta 5: si el llamador no envía la DCI actual, se toma de la última predicción CatBoost
+        # (Regla Fija 1) en lugar de un valor por defecto.
+        from sentinelnutri.application.tool_5_redactar_informe import Tool5RedactarInformeUseCase
+
+        class _RepoConPrediccion:
+            def get_latest_predictions(self, provincia=None):
+                class _P:
+                    ubigeo, distrito, provincia = "090411", "Santa Ana", "Castrovirreyna"
+                    dci_actual_pct, dci_proyectada_pct = 28.07, 29.29
+                return [_P()]
+
+        informe = Tool5RedactarInformeUseCase(repository=_RepoConPrediccion()).execute({"ubigeo": "090411"})["informe"]
+        assert "DCI actual de 28.1 %" in informe["sintesis_narrativa_s4"], informe["sintesis_narrativa_s4"]
+        assert informe["distrito"] == "Santa Ana" and informe["dci_proyectada_pct"] == 29.29
+        sin_repo = Tool5RedactarInformeUseCase().execute({"ubigeo": "090411", "dci_proyectada_pct": 29.29})["informe"]
+        assert "20.0 %" not in sin_repo["sintesis_narrativa_s4"], "Sin dato no debe inventarse una DCI actual"
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 

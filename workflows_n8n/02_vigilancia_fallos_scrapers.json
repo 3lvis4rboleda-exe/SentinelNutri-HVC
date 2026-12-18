@@ -17,8 +17,11 @@
         "resource": "message",
         "operation": "sendMessage",
         "chatId": "={{ $env.TELEGRAM_CHAT_ID_ADMIN_TECH }}",
-        "text": "=⚠️ [SentinelNutri-HVC · Autodiagnóstico S4]\nFallo detectado en flujo de extracción automatizada.\nFlujo: {{ $json.workflow.name }}\nNodo: {{ $json.execution.lastNodeExecuted }}\nError: {{ $json.execution.error.message }}",
-        "additionalFields": {}
+        "text": "=<b>⚠️ SentinelNutri-HVC · Autodiagnóstico S4</b>\nFallo detectado en un flujo automatizado.\n<b>Flujo:</b> {{ String($json.workflow.name ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}\n<b>Nodo:</b> {{ String($json.execution.lastNodeExecuted ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}\n<b>Error:</b> {{ String($json.execution.error.message ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+        "additionalFields": {
+          "parse_mode": "HTML",
+          "appendAttribution": false
+        }
       },
       "id": "telegram-error-notify",
       "name": "Notificar Desviación por Telegram",

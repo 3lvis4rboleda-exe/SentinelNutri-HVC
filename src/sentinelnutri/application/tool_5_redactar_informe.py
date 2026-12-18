@@ -5,17 +5,54 @@ Elabora la síntesis narrativa para el S4 y las recomendaciones diferenciadas po
 y a los ODS 2, 3 y 6, garantizando que nunca se envíen datos personales al LLM (Ley N.° 29733).
 """
 
+import logging
 from typing import Any, Dict, Optional
 from sentinelnutri.domain.entities.alert_msv import ApprovalStatus, MSVAlertReport
 from sentinelnutri.domain.rules.fixed_thresholds import evaluate_fixed_algedonic_rule
 from sentinelnutri.domain.rules.privacy_guard import sanitize_district_payload_for_llm
 
+logger = logging.getLogger("sentinelnutri.tool5")
+
+# Campos del contexto distrital que se completan con la última predicción CatBoost si el llamador no los envía
+_CAMPOS_DESDE_PREDICCION = ("dci_actual_pct", "dci_proyectada_pct", "distrito", "provincia")
+
 
 class Tool5RedactarInformeUseCase:
     """Caso de uso del Amplificador de Variedad de Gestión (Síntesis S4 + Recomendaciones PEI 2020-2027)."""
 
-    def __init__(self, llm_gateway: Optional[Any] = None) -> None:
+    def __init__(self, llm_gateway: Optional[Any] = None, repository: Optional[Any] = None) -> None:
         self._llm = llm_gateway
+        self._repository = repository
+
+    def _completar_con_ultima_prediccion(self, district_context: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Completa los campos que falten (DCI actual y proyectada, distrito, provincia) con la última
+        predicción CatBoost del ubigeo (Regla Fija 1: las cifras vienen del modelo, no del LLM ni de
+        valores por defecto). Los valores que sí envía el llamador se respetan.
+        """
+        ubigeo = str(district_context.get("ubigeo") or "").strip()
+        faltantes = [k for k in _CAMPOS_DESDE_PREDICCION if district_context.get(k) in (None, "")]
+        if self._repository is None or not ubigeo or not faltantes:
+            return district_context
+        try:
+            prediccion = next(
+                (p for p in self._repository.get_latest_predictions() if str(p.ubigeo) == ubigeo), None
+            )
+        except Exception as exc:  # la redacción no debe caerse si la BD no responde
+            logger.warning("No se pudo leer la última predicción de %s para completar el informe: %s", ubigeo, exc)
+            return district_context
+        if prediccion is None:
+            return district_context
+        valores = {
+            "dci_actual_pct": round(float(prediccion.dci_actual_pct), 2),
+            "dci_proyectada_pct": round(float(prediccion.dci_proyectada_pct), 2),
+            "distrito": prediccion.distrito,
+            "provincia": prediccion.provincia,
+        }
+        completado = dict(district_context)
+        for campo in faltantes:
+            completado[campo] = valores[campo]
+        return completado
 
     def execute(self, district_context: Dict[str, Any], prefer_provider: str = "gemini") -> Dict[str, Any]:
         """
@@ -23,13 +60,15 @@ class Tool5RedactarInformeUseCase:
         2. Genera la síntesis narrativa y las recomendaciones sectoriales (vía Gemini Free Tier,
            Ollama Llama 3.2 en GTX 1050 como respaldo, o plantilla estructurada determinista).
         """
+        district_context = self._completar_con_ultima_prediccion(district_context)
         safe_context = sanitize_district_payload_for_llm(district_context, strict=True)
 
         ubigeo = str(safe_context.get("ubigeo", "090101"))
         provincia = str(safe_context.get("provincia", "Huancavelica"))
         distrito = str(safe_context.get("distrito", "Huancavelica"))
         dci_proyectada = float(safe_context.get("dci_proyectada_pct", 20.3))
-        dci_actual = float(safe_context.get("dci_actual_pct", 20.0))
+        dci_actual_raw = safe_context.get("dci_actual_pct")
+        dci_actual: Optional[float] = float(dci_actual_raw) if dci_actual_raw not in (None, "") else None
         top_shap = safe_context.get("contribuciones_shap_ordenadas") or safe_context.get("top_factores_shap") or []
         axiological_ctx = (
             safe_context.get("perfil_axiologico")
@@ -92,8 +131,9 @@ class Tool5RedactarInformeUseCase:
                 )
             sintesis = (
                 f"[S4 · Inteligencia Prospectiva] El distrito de {distrito} (Provincia de {provincia}, "
-                f"Ubigeo {ubigeo}) registra una DCI actual de {dci_actual:.1f} % y una proyección de "
-                f"{dci_proyectada:.1f} % ({route_decision.canal_obligatorio.value}). "
+                f"Ubigeo {ubigeo}) registra una DCI "
+                + (f"actual de {dci_actual:.1f} % y una proyección de " if dci_actual is not None else "proyectada de ")
+                + f"{dci_proyectada:.1f} % ({route_decision.canal_obligatorio.value}). "
                 f"La auditoría XAI (SHAP - S3*) identifica como determinantes principales: {factores_texto}."
                 f"{axiological_note}"
             )

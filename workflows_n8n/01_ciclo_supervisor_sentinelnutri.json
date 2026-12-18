@@ -17,8 +17,8 @@
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        220,
-        300
+        200,
+        320
       ]
     },
     {
@@ -38,8 +38,8 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 3.1,
       "position": [
-        520,
-        300
+        480,
+        320
       ]
     },
     {
@@ -48,12 +48,12 @@
         "options": {}
       },
       "id": "llm-primary-gemini",
-      "name": "Gemini (Nivel Gratuito Google AI Studio)",
+      "name": "Gemini · Modelo de Respaldo (Nivel Gratuito Google AI Studio)",
       "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
       "typeVersion": 1,
       "position": [
-        440,
-        520
+        420,
+        580
       ],
       "credentials": {
         "googlePalmApi": {
@@ -68,12 +68,12 @@
         "options": {}
       },
       "id": "llm-backup-ollama-gtx1050",
-      "name": "Ollama Local Respaldo (Llama 3.2 en GTX 1050 Equipo 2)",
+      "name": "Ollama Local · Modelo Principal (Llama 3.2 en GTX 1050 Equipo 2)",
       "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
       "typeVersion": 1,
       "position": [
         620,
-        520
+        580
       ],
       "credentials": {
         "ollamaApi": {
@@ -95,8 +95,8 @@
       "type": "@n8n/n8n-nodes-langchain.toolCode",
       "typeVersion": 1.1,
       "position": [
-        220,
-        100
+        300,
+        80
       ]
     },
     {
@@ -112,8 +112,8 @@
       "type": "@n8n/n8n-nodes-langchain.toolCode",
       "typeVersion": 1.1,
       "position": [
-        380,
-        100
+        480,
+        80
       ]
     },
     {
@@ -129,8 +129,8 @@
       "type": "@n8n/n8n-nodes-langchain.toolCode",
       "typeVersion": 1.1,
       "position": [
-        540,
-        100
+        660,
+        80
       ]
     },
     {
@@ -148,8 +148,8 @@
       "type": "@n8n/n8n-nodes-langchain.toolCode",
       "typeVersion": 1.1,
       "position": [
-        700,
-        100
+        840,
+        80
       ]
     },
     {
@@ -167,8 +167,8 @@
       "type": "@n8n/n8n-nodes-langchain.toolCode",
       "typeVersion": 1.1,
       "position": [
-        860,
-        100
+        1020,
+        80
       ]
     },
     {
@@ -186,8 +186,8 @@
       "type": "@n8n/n8n-nodes-langchain.toolCode",
       "typeVersion": 1.1,
       "position": [
-        1020,
-        100
+        1200,
+        80
       ]
     },
     {
@@ -199,8 +199,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        700,
-        300
+        900,
+        320
       ]
     },
     {
@@ -220,15 +220,15 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        880,
-        300
+        1140,
+        320
       ]
     },
     {
       "parameters": {
         "operation": "sendAndWait",
         "chatId": "={{ $env.TELEGRAM_CHAT_ID_S3_APROBACION }}",
-        "message": "=📋 [APROBACIÓN HUMANA S4 -> S3 CONTROL GORE-HVC]\nSe ha generado una recomendación para el distrito {{ $json.distrito }} (DCI proyectada: {{ $json.dci_proyectada_pct }}%).\n📐 Regla Fija 4 (Parra Luna): ISDH={{ $json.isdh_geom_pct }}% | {{ $json.estado_equilibrio_axiologico }} (Cuello PRVU: {{ $json.cuello_de_botella_label }}).\n¿Aprueba su publicación en el Canal de Control S3 (Gerencia Regional de Desarrollo Social)?",
+        "message": "=📋 APROBACIÓN HUMANA S4 → S3 CONTROL GORE-HVC\nSe ha generado una recomendación para el distrito {{ String($json.distrito ?? '').replace(/[_*`\\[\\]]/g, ' ') }} (DCI proyectada: {{ $json.dci_proyectada_pct }} %).\n📐 Regla Fija 4 (Parra Luna): ISDH={{ $json.isdh_geom_pct }} % | {{ String($json.estado_equilibrio_axiologico ?? '').replace(/[_*`\\[\\]]/g, ' ') }} (cuello PRVU: {{ String($json.cuello_de_botella_label ?? '').replace(/[_*`\\[\\]]/g, ' ') }}).\n¿Aprueba su publicación en el Canal de Control S3 (Gerencia Regional de Desarrollo Social)?",
         "approvalOptions": {
           "values": {
             "approvalType": "double"
@@ -241,8 +241,8 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        1140,
-        400
+        1420,
+        440
       ],
       "credentials": {
         "telegramApi": {
@@ -260,16 +260,19 @@
         "resource": "message",
         "operation": "sendMessage",
         "chatId": "={{ $env.TELEGRAM_CHAT_ID_S5_CONSEJO_REGIONAL || $env.TELEGRAM_CHAT_ID_S5_CONSEJO }}",
-        "text": "=🚨 [CANAL ALGEDÓNICO DIRECTO S1/S4 -> S5 CONSEJO REGIONAL HVC]\nDistrito Crítico: {{ $json.distrito }} (Ubigeo {{ $json.ubigeo }})\nDCI Proyectada: {{ $json.dci_proyectada_pct }}% (> 25.0%)\n📐 Regla Fija 4 (Parra Luna): ISDH={{ $json.isdh_geom_pct }}% | {{ $json.estado_equilibrio_axiologico }} (Cuello PRVU: {{ $json.cuello_de_botella_label }})\nSíntesis S4: {{ $json.sintesis_narrativa_s4 }}",
-        "additionalFields": {}
+        "text": "=<b>🚨 CANAL ALGEDÓNICO DIRECTO S1/S4 → S5 CONSEJO REGIONAL HVC</b>\n<b>Distrito crítico:</b> {{ String($json.distrito ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }} (Ubigeo {{ String($json.ubigeo ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }})\n<b>DCI proyectada:</b> {{ String($json.dci_proyectada_pct ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}% (supera el umbral de 25,0 %)\n<b>📐 Regla Fija 4 (Parra Luna):</b> ISDH={{ String($json.isdh_geom_pct ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}% | {{ String(String($json.estado_equilibrio_axiologico ?? '').replaceAll('_', ' ') ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }} (cuello PRVU: {{ String($json.cuello_de_botella_label ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }})\n<b>Síntesis S4:</b> {{ String($json.sintesis_narrativa_s4 ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}\n\n<i>Canal algedónico directo (Beer, 1979) · sin intermediación humana</i>",
+        "additionalFields": {
+          "parse_mode": "HTML",
+          "appendAttribution": false
+        }
       },
       "id": "rule-fixed-2-s5-algedonic-dispatch",
       "name": "Canal Algedónico S5: Despacho Inmediato (Consejo Regional)",
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        1140,
-        180
+        1420,
+        200
       ],
       "credentials": {
         "telegramApi": {
@@ -305,7 +308,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1640,
+        1960,
         340
       ]
     },
@@ -332,8 +335,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1640,
-        500
+        1960,
+        560
       ]
     },
     {
@@ -352,8 +355,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 1,
       "position": [
-        1420,
-        400
+        1680,
+        440
       ]
     }
   ],
@@ -369,7 +372,7 @@
         ]
       ]
     },
-    "Ollama Local Respaldo (Llama 3.2 en GTX 1050 Equipo 2)": {
+    "Ollama Local · Modelo Principal (Llama 3.2 en GTX 1050 Equipo 2)": {
       "ai_languageModel": [
         [
           {
@@ -380,7 +383,7 @@
         ]
       ]
     },
-    "Gemini (Nivel Gratuito Google AI Studio)": {
+    "Gemini · Modelo de Respaldo (Nivel Gratuito Google AI Studio)": {
       "ai_languageModel": [
         [
           {

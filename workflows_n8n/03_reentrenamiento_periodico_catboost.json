@@ -80,8 +80,11 @@
         "resource": "message",
         "operation": "sendMessage",
         "chatId": "={{ $env.TELEGRAM_CHAT_ID_ADMIN_TECH || $env.TELEGRAM_CHAT_ID_S3_APROBACION }}",
-        "text": "=🔁 [MLOps SentinelNutri-HVC · Reentrenamiento Promovido]\nVersión: {{ $json.version_candidata }}\nBackend: {{ $json.backend_utilizado }}\nAUC-ROC CV-5: {{ $json.metricas_cv5.auc_roc }} | F1: {{ $json.metricas_cv5.f1_score }}\nRegistros: {{ $json.total_registros_entrenamiento }} | Predicciones refrescadas: {{ $json.predicciones_refrescadas }}\nSHA-256: {{ $json.artifact_sha256 }}",
-        "additionalFields": {}
+        "text": "=<b>🔁 MLOps SentinelNutri-HVC · Reentrenamiento promovido</b>\n<b>Versión:</b> {{ String($json.version_candidata ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}\n<b>Backend:</b> {{ String($json.backend_utilizado ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}\n<b>AUC-ROC CV-5:</b> {{ String($json.metricas_cv5.auc_roc ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }} | <b>F1:</b> {{ String($json.metricas_cv5.f1_score ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}\n<b>Registros:</b> {{ String($json.total_registros_entrenamiento ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }} | <b>Predicciones refrescadas:</b> {{ String($json.predicciones_refrescadas ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}\n<b>SHA-256:</b> {{ String($json.artifact_sha256 ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+        "additionalFields": {
+          "parse_mode": "HTML",
+          "appendAttribution": false
+        }
       },
       "id": "mlops-telegram-promoted",
       "name": "Notificar Promoción de Modelo por Telegram",
@@ -106,8 +109,11 @@
         "resource": "message",
         "operation": "sendMessage",
         "chatId": "={{ $env.TELEGRAM_CHAT_ID_ADMIN_TECH || $env.TELEGRAM_CHAT_ID_S3_APROBACION }}",
-        "text": "=⚠️ [MLOps SentinelNutri-HVC · Promoción Rechazada por Compuerta AUC]\nCandidato: {{ $json.version_candidata }}\nAUC-ROC obtenido: {{ $json.metricas_cv5.auc_roc }} (< {{ $json.min_auc_threshold }})\nAcción: El modelo activo {{ $json.active_version_vigente }} permanece intacto en producción.",
-        "additionalFields": {}
+        "text": "=<b>⚠️ MLOps SentinelNutri-HVC · Promoción rechazada por la compuerta AUC</b>\n<b>Candidato:</b> {{ String($json.version_candidata ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}\n<b>AUC-ROC obtenido:</b> {{ String($json.metricas_cv5.auc_roc ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }} (&lt; {{ String($json.min_auc_threshold ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }})\n<b>Acción:</b> el modelo activo {{ String($json.active_version_vigente ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }} permanece intacto en producción.",
+        "additionalFields": {
+          "parse_mode": "HTML",
+          "appendAttribution": false
+        }
       },
       "id": "mlops-telegram-rejected",
       "name": "Alertar Rechazo de Compuerta AUC por Telegram",

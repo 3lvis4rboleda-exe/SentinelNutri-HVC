@@ -120,7 +120,7 @@ def create_app(database_url: Optional[str] = None, raw_storage_dir: Optional[str
     tool2 = Tool2ConsultarBdUseCase(repository=repo)
     tool3 = Tool3PredecirRiesgoUseCase(repository=repo, predictor=predictor)
     tool4 = Tool4ExplicarRiesgoUseCase(repository=repo, predictor=predictor)
-    tool5 = Tool5RedactarInformeUseCase(llm_gateway=llm_gateway)
+    tool5 = Tool5RedactarInformeUseCase(llm_gateway=llm_gateway, repository=repo)
     tool6 = Tool6NotificarUseCase(
         repository=repo,
         telegram_notifier=telegram_adapter,
