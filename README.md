@@ -1,8 +1,17 @@
 # SentinelNutri-HVC: Sistema Inteligente de Alerta Temprana para el Sistema 4 del MSV (Región Huancavelica)
 
 **Curso:** Modelo de Sistema Viable (MSV) — Prof. Ricardo Rodríguez-Ulloa  
-**Autor:** Elvis Arboleda — Facultad de Ingeniería Industrial y de Sistemas (FIIS), Universidad Nacional de Ingeniería (UNI)  
+**Grupo:** Discípulos de Ulloa  
+**Autores:** Elvis Arboleda, Steven Cadillo, Valentino Gastiaburú y Gary Fernandez  
+**Institución:** Facultad de Ingeniería Industrial y de Sistemas (FIIS), Universidad Nacional de Ingeniería (UNI)  
 **Marcos de Referencia:** Modelo de Sistema Viable (Beer, 1979, 1985; Pérez Ríos, 2025), Ley de la Variedad Requerida (Ashby, 1956), Modelo Axiológico e Índice Sistémico de Desarrollo Humano PRVU/ISDH (Parra Luna, 2017, 2018), Marco AIM-IS (Fontaine et al., 2026), Guía de IA en el Sector Público CEPAL (Clavijo, 2026), CatBoost-SHAP XAI (Navarro-Guillén et al., 2026; Castro-Bedriñana et al., 2021) y Arquitecturas Agénticas para Políticas Públicas (Wang et al., 2026).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/figures/arquitectura_sentinelnutri_hvc-dark.png">
+  <img src="docs/figures/arquitectura_sentinelnutri_hvc.png" alt="Arquitectura de SentinelNutri-HVC: portales públicos, FastAPI, n8n, PostgreSQL, Streamlit y Cloudflare Tunnel en el Equipo 2; Ollama como LLM principal y Gemini como respaldo; Telegram para alertas S5 y aprobación S3">
+</picture>
+
+<p align="center"><em>Arquitectura del sistema: Equipo 1 (desarrollo y Colab) y Equipo 2 (servidor local).</em></p>
 
 ---
 
