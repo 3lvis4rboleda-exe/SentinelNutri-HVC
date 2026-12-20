@@ -1,6 +1,7 @@
 """Pruebas sin LLM, red externa, cuentas ni alertas."""
 
 import json
+import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 
@@ -15,7 +16,7 @@ from sentinelnutri.ssdm.api import install
 from sentinelnutri.ssdm.contracts import ACTORS, dependencies
 from sentinelnutri.ssdm.engine import context, index, profiles
 from sentinelnutri.ssdm.exports import export
-from sentinelnutri.ssdm.store import Store
+from sentinelnutri.ssdm.store import Store, load, write_event
 
 
 @pytest.fixture
@@ -102,11 +103,124 @@ def test_recovery(store, monkeypatch):
 
 def test_insufficient(store):
     r = store.create("a", "1", "auto")
-    advance(store, "insuficiente")
+    for _ in range(4):
+        store.result(message(store.claim(), "insuficiente"))
     s, items = store.read(r["id"], "a", True)
-    assert s["status"] == "insufficient" and len(items) == 4 and s["count"] == 0
+    assert s["status"] == "running" and s["key"] == "01:STK-02:1"
+    assert s["gaps"] == {"STK-01": ["cambio"]}
+    assert len(items) == 4 and s["count"] == 1
     assert items[1]["content"]["pregunta"] == items[0]["content"]["pregunta"]
     assert items[2]["content"]["pregunta"] == items[1]["content"]["repregunta"]
+    for _ in range(27):
+        store.result(message(store.claim(), "insuficiente"))
+    s, items = store.read(r["id"], "a", True)
+    assert s["key"] == "02:STK-01:1" and s["count"] == 10
+    assert set(s["gaps"]) == set(ACTORS) and len(items) == 31
+    ctx = json.loads(store.claim()["body"]["prompt"])
+    assert ctx["turnos"]["T3"]["faltantes"] == ["cambio"]
+
+
+def test_legacy_insufficient_resume(store):
+    rid = store.create("a", "legacy", "auto")["id"]
+    for _ in range(4):
+        store.result(message(store.claim(), "insuficiente"))
+    with store.lock() as conn:
+        state = load(conn, rid)
+        state.pop("gaps")
+        state.update(
+            status="insufficient",
+            actor="STK-01",
+            key="01:STK-01:3",
+            number=3,
+            count=0,
+            completed=0,
+            error="Información insuficiente",
+        )
+        write_event(conn, state, "saved")
+    resumed = store.action(rid, "a", "resume", state["revision"])
+    assert resumed["count"] == 1 and "error" not in resumed
+    assert resumed["gaps"] == {"STK-01": ["cambio"]}
+    assert store.claim()["key"] == "01:STK-02:1"
+
+
+@pytest.mark.parametrize(
+    "users,secret,cidrs",
+    [
+        ("{incompleto", "x" * 30, "127.0.0.1/32"),
+        ('["usuario"]', "x" * 30, "127.0.0.1/32"),
+        ('{"a":42}', "x" * 30, "127.0.0.1/32"),
+        ('{"a":"reservada"}', None, "127.0.0.1/32"),
+        ('{"a":"reservada"}', "breve", "127.0.0.1/32"),
+        ('{"a":"reservada"}', "x" * 30, "red-no-valida"),
+    ],
+)
+def test_invalid_config_keeps_msv_alive(monkeypatch, tmp_path, caplog, users, secret, cidrs):
+    from sentinelnutri.interfaces.api.main import create_app
+
+    monkeypatch.setenv("SSDM_USERS", users)
+    monkeypatch.delenv("SSDM_WORKER_KEY", raising=False)
+    if secret is not None:
+        monkeypatch.setenv("SSDM_WORKER_KEY", secret)
+    monkeypatch.setenv("SSDM_WORKER_CIDRS", cidrs)
+    app = create_app("sqlite:///" + str(tmp_path / "msv.db"))
+    assert not hasattr(app.state, "ssdm")
+    with TestClient(app) as client:
+        assert client.get("/health").json()["status"] == "OK"
+        assert client.get("/api/ssdm/v1/health").status_code == 404
+        assert client.post("/internal/ssdm/claim").status_code == 404
+        assert client.get("/sala6/").status_code == 404
+    assert "Sala 6 desactivada" in caplog.text
+    assert "reservada" not in caplog.text and cidrs not in caplog.text
+
+
+def test_n8n_invalid_json_consumes_attempt(tmp_path, monkeypatch):
+    """Ejecutar el JS exportado de SSDM-00 y enviar su cuerpo real a FastAPI."""
+    monkeypatch.setenv("SSDM_USERS", json.dumps({"a": "uno"}))
+    monkeypatch.setenv("SSDM_WORKER_KEY", "local" * 6)
+    app = FastAPI()
+    install(app, "sqlite:///" + str(tmp_path / "jobs.db"))
+    store = app.state.ssdm
+    rid = store.create("a", "new", "auto")["id"]
+    flow = json.loads((OUT / "10_ssdm_00.json").read_text(encoding="utf8"))
+    nodes = {n["name"]: n["parameters"] for n in flow["nodes"]}
+    js = """
+const {nodes,job,agent,review}=JSON.parse(require('fs').readFileSync(0,'utf8'));
+const parse=(name,input)=>new Function('$input',nodes[name].jsCode)({first:()=>({json:input})})[0].json;
+const p=parse("Leer producto",agent);
+const r=p.content ? parse("Leer evaluación",review) : p;
+const expr=nodes.Confirmar.jsonBody.slice(3,-2);
+const out=new Function('$','$json','$execution','return ('+expr+')')(
+  name=>({first:()=>({json:name==='Reservar'?job:p})}),r,{id:123});
+console.log(JSON.stringify(out));
+"""
+    assert flow["connections"]["Hay respuesta"]["main"][1][0]["node"] == "Confirmar"
+    with TestClient(app, client=("127.0.0.1", 1234)) as client:
+        client.headers["X-SSDM-Key"] = "local" * 6
+        for attempt, (agent, review, source) in enumerate(
+            [
+                ('{"truncado":', "{}", "content"),
+                ('{"ok":true}', "sin JSON", "evaluation"),
+                ("[]", "{}", "content"),
+            ],
+            1,
+        ):
+            job = client.post("/internal/ssdm/claim").json()
+            body = json.dumps(
+                {
+                    "nodes": nodes,
+                    "job": job,
+                    "agent": {"response": agent},
+                    "review": {"response": review},
+                }
+            )
+            value = json.loads(subprocess.check_output(["node", "-e", js], input=body.encode()))
+            assert value["invalid_json"] == source and not value["failed"]
+            res = client.post("/internal/ssdm/result", json=value)
+            assert res.status_code == 422 and "JSON inválido" in res.json()["detail"]
+            state = store.read(rid, "a")
+            assert state["attempt"] == attempt and not state["busy"]
+            assert state["status"] == ("review" if attempt == 3 else "running")
+        assert not store.claim()
 
 
 def test_graph_repair_and_isolation(store):

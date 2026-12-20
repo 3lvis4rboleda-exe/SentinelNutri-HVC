@@ -214,6 +214,8 @@ def report(state, items):
     )
     if state.get("error"):
         line(state["error"])
+    for actor, missing in state.get("gaps", {}).items():
+        line(f"{actor} · Información insuficiente tras tres turnos · {', '.join(missing)}")
     line("Índice · Preparación, fichas por actor, integración, confirmación y rondas", "Heading2")
     for p in profiles(index(items)):
         line(p["actor"] + " · " + p["rol"] + " / " + p["institucion"])

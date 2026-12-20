@@ -8,6 +8,8 @@ El investigador selecciona diez perfiles de un catálogo de roles documentados e
 
 Seleccionar una actividad permite consultar fuentes. La tabla de dependencias, las imágenes y el informe se construyen con los mismos grafos guardados. El historial permite reproducir las etapas sin inferencias. La bitácora incluye ejecuciones, entradas y errores. Los datos se conservan en el esquema ssdm de PostgreSQL o en un fichero SQLite adjunto en desarrollo. Las operaciones confirmadas son inmutables. Para sustituir un insumo se inicia otra simulación.
 
+Tras el tercer turno, la respuesta y la síntesis cuentan como un punto de vista aunque queden temas sin evidencia. El estado de la ejecución conserva esos temas en `gaps`, por actor. La interfaz y el PDF los muestran como información insuficiente. La entrevista siguiente empieza con memoria propia. Las ejecuciones antiguas detenidas en `insufficient` ofrecen **Continuar** para recuperar el cursor después del último turno guardado.
+
 ## Ensayo local con respuestas controladas
 
 Desde la raíz en PowerShell, con Python 3.11 o 3.12 y Node 22, en un entorno virtual activo.
@@ -44,11 +46,13 @@ Los once borradores SSDM-00 a SSDM-10 están importados e inactivos en desarroll
 
 Tras la autorización del equipo, verificar primero el disparador manual de 00 en el entorno de pruebas. Para uso continuo publicar los subflujos requeridos y el supervisor al final. 00 consulta la cola cada 15 segundos. Ollama recibe llama3.2 con keep_alive de 15 minutos y 360 segundos de espera por petición. La reserva única vence a los 900 segundos. Hay dos autocorrecciones antes de revisión. Reintentar tras restablecer el servicio. El avance se conserva al cerrar el navegador. Se da prioridad durante 90 segundos al tráfico MSV observado por la misma API.
 
+Para actualizar un entorno anterior, desplegar primero la nueva API y sincronizar el borrador SSDM-00 con `10_ssdm_00.json`, conservando su credencial y los identificadores reales de subflujos. Los nodos **Leer producto** y **Leer evaluación** capturan JSON inválido. Ambos caminos llegan a **Confirmar**. Un 422 por contenido incorrecto se registra en el diario y libera la reserva. El siguiente ciclo reintenta la misma unidad. Una interrupción de transporte pausa la operación hasta reintentar. Si la configuración inicial de SSDM es inválida, la API registra la clase de error, omite la Sala 6 y mantiene las rutas MSV. Tras corregir las variables, reiniciar la API.
+
 Para revertir, detener el supervisor, conservar los datos y restaurar la imagen anterior y las variables originales del servicio api_engine. Retirar el enlace del tablero. No borrar volúmenes ni el esquema.
 
 ## Verificación
 
-- `pytest -q` verifica 32 casos, incluidos los 25 previos. E01–E09, E11, E15 y las transiciones de E16 se cubren con datos controlados. E10 simula vencimiento de reserva, reinicio y error de inferencia. Se comprueban PNG, SVG, PDF y XLSX.
+- `pytest -q` usa Node para ejecutar los analizadores JavaScript del JSON exportado y comprueba la entrega de errores de producto y evaluación a FastAPI. E01–E09, E11, E15 y las transiciones de E16 se cubren con datos controlados. E10 simula vencimiento de reserva, reinicio y error de inferencia. Se comprueban PNG, SVG, PDF y XLSX.
 - `node sala6/check.mjs` con el demostrador activo usa Edge, Playwright y axe. Comprueba Inicio y 00–09 y el ancho a 320, 650 y 1300 píxeles. E12 queda parcial hasta probar NVDA, foco, ampliación y teclado manualmente.
 - E13 incluye regresión de reglas, herramientas y estructura de los tres flujos. No se ejecutaron alertas reales ni los seis casos en producción.
 - Una prueba temporal de n8n con un actor ficticio obtuvo JSON de llama3.2. La ejecución completa con los once flujos, PostgreSQL, Docker, interrupciones reales y mediciones de CPU, RAM y VRAM de E14 queda pendiente en Equipo 2. La prioridad entre dos instalaciones distintas no se coordina automáticamente.

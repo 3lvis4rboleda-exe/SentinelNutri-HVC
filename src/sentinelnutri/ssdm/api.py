@@ -42,6 +42,7 @@ class Result(BaseModel):
     content: dict = Field(default_factory=dict)
     evaluation: dict = Field(default_factory=dict)
     failed: bool = False
+    invalid_json: Literal["content", "evaluation"] | None = None
 
     @field_validator("run_id", "lease")
     @classmethod
@@ -51,8 +52,25 @@ class Result(BaseModel):
 
 def install(api, database_url):
     users = json.loads(os.environ["SSDM_USERS"])
-    secret = os.environ["SSDM_WORKER_KEY"]
-    if len(secret) < 24 or not users or any(not v or v == secret for v in users.values()):
+    secret = os.getenv("SSDM_WORKER_KEY", "")
+    if (
+        len(secret.strip()) < 24
+        or not secret.isascii()
+        or not secret.isprintable()
+        or not isinstance(users, dict)
+        or not users
+        or any(
+            not name.strip()
+            or ":" in name
+            or not name.isascii()
+            or not name.isprintable()
+            or not isinstance(password, str)
+            or not password.strip()
+            or not password.isascii()
+            or password == secret
+            for name, password in users.items()
+        )
+    ):
         raise ValueError("Configura credenciales independientes para SSDM")
     nets = [
         ip_network(x.strip())

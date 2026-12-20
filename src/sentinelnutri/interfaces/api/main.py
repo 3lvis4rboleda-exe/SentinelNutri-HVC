@@ -13,6 +13,7 @@ y por los recuadros de Reglas Fijas (Figura 1):
 8. GET  /evaluation/metrics      (Validación Cruzada Estratificada: AUC >= 0.90, F1, SHAP global)
 """
 
+import logging
 import os
 import secrets
 import sqlite3
@@ -438,21 +439,28 @@ def create_app(database_url: Optional[str] = None, raw_storage_dir: Optional[str
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     if os.getenv("SSDM_USERS"):
-        from sentinelnutri.ssdm.api import install
+        from sqlalchemy.exc import SQLAlchemyError
+        from starlette.concurrency import run_in_threadpool
 
-        install(api, db_url)
+        try:
+            from sentinelnutri.ssdm.api import install
+
+            install(api, db_url)
+        except (ValueError, OSError, ImportError, SQLAlchemyError) as exc:
+            # Un error de JSON, CIDR o base de datos puede contener credenciales.
+            logging.getLogger(__name__).error(
+                "Sala 6 desactivada al inicializar SSDM (%s). Revisar configuración y migración V4.",
+                type(exc).__name__,
+            )
+            return api
 
         @api.middleware("http")
         async def prioritize_msv(request, call_next):
             if request.url.path.startswith(("/tools/", "/predict", "/model/retrain", "/hitl/")):
-                from starlette.concurrency import run_in_threadpool
-
-                from sqlalchemy.exc import SQLAlchemyError
                 try:
                     await run_in_threadpool(api.state.ssdm.priority)
                 except SQLAlchemyError:
                     # Una avería de la cola SSDM no debe interrumpir el ciclo sanitario.
-                    import logging
                     logging.getLogger(__name__).warning("Cola SSDM no disponible")
             return await call_next(request)
 

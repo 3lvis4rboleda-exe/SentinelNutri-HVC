@@ -27,7 +27,7 @@ def actions(s):
         "paused": ["resume", "cancel"],
         "error": ["retry", "cancel"],
         "review": ["retry", "cancel"],
-        "insufficient": ["cancel"],
+        "insufficient": ["resume", "cancel"],  # Ejecuciones anteriores a la continuidad de O1.
     }.get(s["status"], [])
 
 
@@ -78,8 +78,7 @@ def save(c, s, item):
 
 def finish_stop(s):
     if (stop := s.pop("stop", None)) and (
-        s["status"] not in ("validated", "pending", "insufficient", "review", "error")
-        or stop == "cancelled"
+        s["status"] not in ("validated", "pending", "review", "error") or stop == "cancelled"
     ):
         s["status"] = stop
 
@@ -191,6 +190,16 @@ class Store:
             if revision != s["revision"] or action not in actions(s):
                 raise HTTPException(409, "Acción inválida o revisión desactualizada")
             goal = {"cancel": "cancelled", "pause": "paused"}.get(action, "running")
+            if s["status"] == "insufficient" and action == "resume":
+                # El tercer turno ya está confirmado. No volver a reclamar su clave.
+                items = records(c, rid)
+                s.setdefault("gaps", {})[s["actor"]] = index(items)[s["key"]]["faltantes"]
+                s["count"] += 1
+                s.pop("error", None)
+                nxt = schedule(items)
+                if s["mode"] == "demo" and nxt["stage"] != s["stage"]:
+                    goal = "waiting"
+                s.update(nxt)
             if s.get("lease"):
                 s["stop"] = goal
             else:
@@ -229,6 +238,8 @@ class Store:
                 data = index(records(c, s["id"]))
                 s.update(lease=str(uuid4()), until=now + 900)
                 write_event(c, s, "claimed")
+                evaluation = Evaluation.model_json_schema()
+                evaluation["properties"]["motivo"]["maxLength"] = 160
                 return {
                     "run_id": s["id"],
                     "key": s["key"],
@@ -236,7 +247,7 @@ class Store:
                     "agent": s["agent"],
                     "kind": s["kind"],
                     "body": request(s, data, s["model"], s.get("repair")),
-                    "evaluation": Evaluation.model_json_schema(),
+                    "evaluation": evaluation,
                 }
             return {}
 
@@ -250,7 +261,7 @@ class Store:
                 raise HTTPException(409, "Reserva vencida")
             s.pop("lease")
             s.pop("until")
-            if msg.failed:
+            if msg.failed and not msg.invalid_json:
                 s.update(
                     status="error", error="Inferencia interrumpida. Verifica Ollama y reintenta."
                 )
@@ -259,6 +270,8 @@ class Store:
                 return snapshot(s)
             data = index(items)
             try:
+                if msg.invalid_json:
+                    raise ValueError(f"{msg.invalid_json}: JSON inválido, se requiere un objeto")
                 content = validate(s, data, msg.content, msg.evaluation)
             except (ValueError, ValidationError) as exc:
                 if isinstance(exc, ValidationError):
@@ -305,18 +318,14 @@ class Store:
             for field in ("error", "repair"):
                 s.pop(field, None)
             s["attempt"] = 0
-            insufficient = s["kind"] == "01" and s["number"] == 3 and content["faltantes"]
+            if s["kind"] == "01" and s["number"] == 3 and content["faltantes"]:
+                s.setdefault("gaps", {})[s["actor"]] = content["faltantes"]
             if s["kind"] in ("02", "03", "04", "05", "06", "07", "08") or (
-                s["kind"] == "01" and not content["faltantes"]
+                s["kind"] == "01" and (not content["faltantes"] or s["number"] == 3)
             ):
                 s["count"] += 1
             nxt = schedule(items)
-            if insufficient:
-                s.update(
-                    status="insufficient",
-                    error="Información insuficiente · " + ", ".join(content["faltantes"]),
-                )
-            elif isinstance(nxt, str):
+            if isinstance(nxt, str):
                 s.update(status=nxt, completed=10)
                 if s.get("stop") == "cancelled":
                     s["status"] = "cancelled"

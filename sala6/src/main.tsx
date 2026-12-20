@@ -110,6 +110,7 @@ type Run = {
   total: number;
   completed: number;
   error?: string;
+  gaps?: Record<string, string[]>;
   busy: boolean;
   stopping: string;
   agent: number;
@@ -711,6 +712,22 @@ function Detail({
         <p role="alert" className="notice">
           Conexión interrumpida. Reconectando desde el evento {latest}…
         </p>
+      )}
+      {state.gaps && (
+        <details>
+          <summary>
+            Entrevistas con información insuficiente (
+            {Object.keys(state.gaps).length})
+          </summary>
+          {Object.entries(state.gaps).map(([code, missing]) => (
+            <p key={code}>
+              <button onClick={() => jump("01:" + code + ":3")}>
+                {code} · T3
+              </button>{" "}
+              · Sin evidencia sobre {missing.join(", ")}
+            </p>
+          ))}
+        </details>
       )}
       {state.error && (
         <p role="alert" className="notice">
