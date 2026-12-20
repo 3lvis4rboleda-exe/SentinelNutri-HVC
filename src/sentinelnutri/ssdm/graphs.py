@@ -117,17 +117,46 @@ def _changed(left, right):
     return False
 
 
-def _ports(graph, field):
+def _previous_ids(before, current):
+    """Alinea actividades uno a uno en el espacio de IDs en que se emitieron los votos."""
+    old_words = {key: _words(node["texto"]) for key, node in before.items()}
+    matches = []
+    for node in current:
+        new = node["id"]
+        words = _words(node["texto"])
+        for old, previous in before.items():
+            if previous["tipo"] != node["tipo"] or _changed(old_words[old], words):
+                continue
+            # Priorizar texto exacto antes que erratas. En empates conservar el ID.
+            matches.append((old_words[old] != words, old != new, old, new))
+
+    ids = {}
+    used = set()
+    for _, _, old, new in sorted(matches):
+        if old not in used and new not in ids:
+            ids[new] = old
+            used.add(old)
+    for node in current:
+        key = node["id"]
+        if key not in ids:
+            # Una actividad nueva puede reutilizar el ID de otra que se desplazó.
+            ids[key] = f"nuevo:{key}" if key in used else key
+    return ids
+
+
+def _ports(graph, field, ids):
     by_node = defaultdict(list)
     for port in graph[field]:
-        by_node[port["nodo"]].append(_words(port["texto"]))
+        by_node[ids[port["nodo"]]].append(_words(port["texto"]))
     return by_node
 
 
 def revision_changes(previous, current):
     """Devuelve el resumen y los IDs afectados, sin contar orden, fuentes ni justificaciones."""
     before = {n["id"]: n for n in previous["nodes"]}
-    after = {n["id"]: n for n in current["nodes"]}
+    old_ids = {key: key for key in before}
+    new_ids = _previous_ids(before, current["nodes"])
+    after = {new_ids[n["id"]]: n for n in current["nodes"]}
     changes = {}
     for key in sorted(before.keys() | after.keys()):
         old, new = before.get(key, {}), after.get(key, {})
@@ -136,16 +165,16 @@ def revision_changes(previous, current):
             changes[key] = {"antes": a, "despues": b}
     affected = set(changes)
 
-    def links(graph):
-        return {(e["origen"], e["destino"], e["tipo"]) for e in graph["edges"]}
+    def links(graph, ids):
+        return {(ids[e["origen"]], ids[e["destino"]], e["tipo"]) for e in graph["edges"]}
 
-    changed_links = links(previous) ^ links(current)
+    changed_links = links(previous, old_ids) ^ links(current, new_ids)
     if changed_links:
         changes["dependencias"] = "Se modificaron relaciones entre actividades."
         for start, end, _ in changed_links:
             affected.update((start, end))
     for field, label in (("inputs", "entradas"), ("outputs", "salidas")):
-        left, right = _ports(previous, field), _ports(current, field)
+        left, right = _ports(previous, field, old_ids), _ports(current, field, new_ids)
         for key in left.keys() | right.keys():
             a, b = sorted(left[key]), sorted(right[key])
             if len(a) != len(b) or any(_changed(x, y) for x, y in zip(a, b, strict=True)):

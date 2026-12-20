@@ -52,7 +52,7 @@ Para revertir, detener el supervisor, conservar los datos y restaurar la imagen 
 
 ## Qué se pide a llama3.2
 
-La API asigna `num_predict: 800` a cada turno de la entrevista. El nodo **Preparar evaluación** de SSDM-00 asigna `num_predict: 600` al evaluador. Al desplegar la rama, actualizar también ese nodo desde `10_ssdm_00.json`. Si se reproduce el supervisor mediante un script, usar los mismos límites.
+La API asigna `num_predict: 800` a cada turno de la entrevista. El nodo **Preparar evaluación** de SSDM-00 asigna `num_predict: 600` al evaluador. El borrador de desarrollo del Equipo 3 ya está sincronizado con `10_ssdm_00.json`. Si se reproduce el supervisor mediante un script, usar los mismos límites.
 
 En la entrevista, si el modelo señala un tema pendiente y omite la pregunta, la API formula una pregunta para ese tema. La respuesta sigue a cargo del actor. Al cerrar el tercer turno, los temas pendientes quedan en `gaps`. Conviene revisarlos antes de interpretar los productos siguientes.
 
@@ -67,6 +67,8 @@ En O9, cada actor recibe el grafo y su propia entrevista. Desde la segunda ronda
 La API comprueba por separado cada aceptación total o parcial. Exige modificar la actividad indicada en el voto, una arista que entre o salga de ella, o sus entradas o salidas. Si STK-02 objeta P1, cambiar solo P5 deja la objeción pendiente y la API devuelve el actor y el elemento que requieren corrección. Reordenar el grafo o cambiar solo las fuentes o justificaciones resulta insuficiente.
 
 El filtro de erratas compara palabras sin distinguir mayúsculas, tildes o puntuación. Considera posibles erratas las palabras alfabéticas de al menos cuatro letras con similitud de 0,8 o más según `SequenceMatcher`. Es una aproximación. Queda por comprobar si el cambio resuelve el problema señalado.
+
+La comparación empareja actividades por tipo y texto antes de revisar sus conexiones, entradas y salidas. Si se elimina P2 y la antigua P6 pasa a ser P5 con la misma actividad y las mismas conexiones, la objeción sobre P6 sigue pendiente. En caso de etiquetas repetidas se da preferencia al mismo identificador para desempatar.
 
 ## Verificación
 

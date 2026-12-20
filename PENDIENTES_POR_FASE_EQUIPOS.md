@@ -177,7 +177,8 @@
 - [x] Ejecutar la simulación hasta 09 con llama3.2 del Equipo 2 y FastAPI local. Eliminar el flujo y la credencial temporales y comprobar el 404 del webhook.
 - [x] Equipo 3 · Segunda revisión del PR #1. Comprobar por actor el elemento objetado y sus conexiones, reproducir el caso P1/P5 y subir los límites de entrevista y evaluación a 800 y 600 tokens.
 - [ ] Equipo 2 · Repetir la simulación hasta 09 con los nuevos límites y verificar si desaparecen los reintentos manuales por JSON inválido. Revisar los vacíos de entrevista, las etiquetas duplicadas de O6 y la correspondencia entre cada propuesta aceptada y el cambio aplicado.
-- [ ] Equipo 2 · Tras desplegar la API compatible, sincronizar SSDM-00 con su exportación revisada y conservar los identificadores y credenciales del entorno.
+- [x] Equipo 3 · Probar el arranque de Sala 6 con SQLite y autenticación (401 y 200). Rechazar la aceptación de una objeción en P6 si solo se elimina P2 y se renumeran las actividades.
+- [x] Equipo 3 · Sincronizar SSDM-00 completo, incluidos **Leer producto**, **Leer evaluación**, sus conexiones y el límite de 600 tokens. Verificados la credencial, los identificadores de subflujos y los once flujos inactivos.
 
 [Guía de uso, pruebas y despliegue](docs/SALA_6_SSDM.md) · React en sala6/, FastAPI en src/sentinelnutri/ssdm/, migración V4 y once flujos de desarrollo en workflows_n8n/equipo3/.
 

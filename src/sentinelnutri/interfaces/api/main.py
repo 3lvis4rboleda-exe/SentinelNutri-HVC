@@ -445,7 +445,7 @@ def create_app(database_url: Optional[str] = None, raw_storage_dir: Optional[str
         try:
             from sentinelnutri.ssdm.api import install
 
-            install(api, db_url)
+            install(api, db_url if "://" in db_url else "sqlite:///" + db_url)
         except (ValueError, OSError, ImportError, SQLAlchemyError) as exc:
             # Un error de JSON, CIDR o base de datos puede contener credenciales.
             logging.getLogger(__name__).error(

@@ -7,6 +7,7 @@ from copy import deepcopy
 from io import BytesIO
 from itertools import pairwise
 
+import httpx
 import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
@@ -18,12 +19,33 @@ from sentinelnutri.ssdm.api import Result, install
 from sentinelnutri.ssdm.contracts import ACTORS, dependencies
 from sentinelnutri.ssdm.engine import context, index, profiles, validate
 from sentinelnutri.ssdm.exports import export
+from sentinelnutri.ssdm.graphs import revision_changes
 from sentinelnutri.ssdm.store import Store, load, write_event
 
 
 @pytest.fixture
 def store(tmp_path):
     return Store("sqlite:///" + str(tmp_path / "ssdm.db"), "controlado")
+
+
+def test_create_app_sqlite_ssdm_health(tmp_path, monkeypatch):
+    from sentinelnutri.interfaces.api.main import create_app
+
+    async def offline_probe(self, url):
+        return httpx.Response(503)
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", offline_probe)
+    monkeypatch.setenv("SSDM_USERS", json.dumps({"ensayo": "local"}))
+    monkeypatch.setenv("SSDM_WORKER_KEY", "local" * 6)
+    monkeypatch.setenv("SSDM_WORKER_CIDRS", "127.0.0.1/32")
+    app = create_app("sqlite:///" + str(tmp_path / "msv.db"))
+    url = "/api/ssdm/v1/health"
+    with TestClient(app) as client:
+        assert client.get(url).status_code == 401
+        response = client.get(url, auth=("ensayo", "local"))
+        assert response.status_code == 200
+        assert response.json()["database"] == "SQLite"
+        assert response.json()["replay"] is True
 
 
 def test_access_and_actions(tmp_path, monkeypatch):
@@ -318,9 +340,10 @@ def revision_p1():
         "Cotejar registros",
         "Derivar casos",
         "Evaluar estategias",
+        "Archivar evidencias",
         "Coordinar alertas",
     ]
-    keys = ["P1", "P2", "P3", "P4", "P5", "C"]
+    keys = ["P1", "P2", "P3", "P4", "P5", "P6", "C"]
     model = {
         "descripcion": "Trámite de alertas",
         "nodes": [
@@ -356,6 +379,40 @@ def revision_p1():
         )
 
     return data, draft, submit
+
+
+def test_revision_removing_p2_and_renumbering_does_not_resolve_p6(revision_p1):
+    data, draft, submit = revision_p1
+    data["voto:STK-02:1"]["elemento"] = "P6"
+    # P3…P6 pasan a P2…P5 y la cadena sigue terminando en la central.
+    draft["nodes"].pop(1)
+    for i, node in enumerate(draft["nodes"][:-1], 1):
+        node["id"] = f"P{i}"
+    draft["edges"].pop()
+    draft["edges"][-1]["destino"] = "C"
+    with pytest.raises(ValueError, match="STK-02.*P6"):
+        submit()
+    changes, affected = revision_changes(data["08::1"], draft)
+    assert affected == {"P1", "P2", "P3"}
+    assert changes["P2"]["despues"] == "Ausente"
+    # La nueva P5 es la antigua P6. Una dependencia adicional sí la afecta.
+    draft["edges"][0]["destino"] = "P5"
+    assert "dependencias" in submit()["cambios"]
+
+
+def test_revision_id_permutation_preserves_edges_and_ports(revision_p1):
+    data, draft, _ = revision_p1
+    ids = {"P1": "P6", "P6": "P1", "C": "Principal"}
+    for field, keys in (
+        ("nodes", ["id"]),
+        ("edges", ["origen", "destino"]),
+        ("inputs", ["nodo"]),
+        ("outputs", ["nodo"]),
+    ):
+        for item in draft[field]:
+            for key in keys:
+                item[key] = ids.get(item[key], item[key])
+    assert revision_changes(data["08::1"], draft) == ({}, set())
 
 
 @pytest.mark.parametrize("decision", ["aceptar", "aceptar parcialmente"])
