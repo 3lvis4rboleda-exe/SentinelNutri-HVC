@@ -226,7 +226,7 @@ La revisión del supervisor SSDM-00 conserva los temas sin evidencia en `gaps`, 
 
 Los formatos breves de Ollama se definen en `engine.py` y `graphs.py`. Mantener los contratos de productos completos, la evaluación y el control de procedencia al cambiar el formato de generación.
 
-El ensayo híbrido de la Sala 6 llegó a O9 en dos rondas. Tras la segunda revisión del PR #1, cada objeción aceptada exige cambios en la actividad señalada o en sus conexiones. La entrevista usa 800 tokens y el evaluador de SSDM-00 usa 600. La prueba completa con estos ajustes queda a cargo del Equipo 2.
+El ensayo híbrido de la Sala 6 llegó a O9 en dos rondas. Tras la segunda revisión del PR #1, cada objeción aceptada exige cambios en la actividad señalada o en sus conexiones. El límite de generación es de 800 tokens para entrevistas y CATWOE y de 600 para votos y evaluaciones. La prueba completa con estos ajustes queda a cargo del Equipo 2.
 
 En el n8n del Equipo 3 se sincronizó SSDM-00 completo desde `10_ssdm_00.json`. Se verificaron por API los nodos **Leer producto**, **Leer evaluación**, **Confirmar**, sus conexiones, la credencial y las referencias reales a los subflujos. Los once flujos siguen inactivos.
 

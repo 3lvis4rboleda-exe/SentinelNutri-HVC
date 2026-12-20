@@ -52,7 +52,7 @@ Para revertir, detener el supervisor, conservar los datos y restaurar la imagen 
 
 ## Qué se pide a llama3.2
 
-La API asigna `num_predict: 800` a cada turno de la entrevista. El nodo **Preparar evaluación** de SSDM-00 asigna `num_predict: 600` al evaluador. El borrador de desarrollo del Equipo 3 ya está sincronizado con `10_ssdm_00.json`. Si se reproduce el supervisor mediante un script, usar los mismos límites.
+La API asigna `num_predict: 800` a cada turno de la entrevista (01) y a cada análisis CATWOE (05). Para cada voto de la etapa 09 usa `num_predict: 600` en todas las rondas. El nodo **Preparar evaluación** de SSDM-00 asigna `num_predict: 600` al evaluador. El borrador de desarrollo del Equipo 3 ya está sincronizado con `10_ssdm_00.json`. Si se reproduce el supervisor mediante un script, usar los mismos límites.
 
 En la entrevista, si el modelo señala un tema pendiente y omite la pregunta, la API formula una pregunta para ese tema. La respuesta sigue a cargo del actor. Al cerrar el tercer turno, los temas pendientes quedan en `gaps`. Conviene revisarlos antes de interpretar los productos siguientes.
 

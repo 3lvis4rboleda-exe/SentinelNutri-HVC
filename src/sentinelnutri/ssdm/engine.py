@@ -315,9 +315,9 @@ def request(job, data, model, repair=None):
         "02": 200,
         "03": 220,
         "04": 440,
-        "05": 480,
+        "05": 800,
         "06": 1300,
-        "voto": 320,
+        "voto": 600,
     }
     return {
         "model": model,

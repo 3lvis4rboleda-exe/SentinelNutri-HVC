@@ -176,6 +176,7 @@
 - [x] Probar con datos controlados los formatos breves, las referencias entre productos y el rechazo de revisiones sin respuesta a todas las observaciones.
 - [x] Ejecutar la simulación hasta 09 con llama3.2 del Equipo 2 y FastAPI local. Eliminar el flujo y la credencial temporales y comprobar el 404 del webhook.
 - [x] Equipo 3 · Segunda revisión del PR #1. Comprobar por actor el elemento objetado y sus conexiones, reproducir el caso P1/P5 y subir los límites de entrevista y evaluación a 800 y 600 tokens.
+- [x] Equipo 3 · Tras tres cortes por longitud, ampliar el límite de CATWOE a 800 tokens y el de cada voto a 600. Comprobar ambos valores en las solicitudes de la API.
 - [ ] Equipo 2 · Repetir la simulación hasta 09 con los nuevos límites y verificar si desaparecen los reintentos manuales por JSON inválido. Revisar los vacíos de entrevista, las etiquetas duplicadas de O6 y la correspondencia entre cada propuesta aceptada y el cambio aplicado.
 - [x] Equipo 3 · Probar el arranque de Sala 6 con SQLite y autenticación (401 y 200). Rechazar la aceptación de una objeción en P6 si solo se elimina P2 y se renumeran las actividades.
 - [x] Equipo 3 · Sincronizar SSDM-00 completo, incluidos **Leer producto**, **Leer evaluación**, sus conexiones y el límite de 600 tokens. Verificados la credencial, los identificadores de subflujos y los once flujos inactivos.

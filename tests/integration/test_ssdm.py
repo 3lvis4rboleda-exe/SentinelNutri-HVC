@@ -468,6 +468,7 @@ def test_compact_graphs_keep_sources_and_require_real_decisions(store):
         else:
             answer = message(job)
         if k == "05":
+            assert job["body"]["options"]["num_predict"] == 800
             answer.content["W_justificacion_de_O2"] = answer.content.pop("W").split(" · ")[1]
         if k == "06":
             answer.content = {
@@ -515,6 +516,7 @@ def test_compact_graphs_keep_sources_and_require_real_decisions(store):
                 draft["central"]["objeto"] = "alertas sin confirmación comunitaria"
             answer.content = draft
         if k == "voto":
+            assert job["body"]["options"]["num_predict"] == 600
             valid, objection = job["body"]["format"]["anyOf"]
             assert valid["properties"]["veredicto"]["const"] == "Valida"
             assert objection["properties"]["veredicto"]["enum"] == [
