@@ -1,0 +1,72 @@
+# ============================================================================
+# DOCKER COMPOSE — EQUIPO 3 (Desarrollo n8n del Módulo Complementario)
+# Corre en el Docker del EQUIPO 2; el Equipo 3 no necesita Docker y entra por navegador (LAN).
+# Separado del stack en vivo: datos, credenciales y alertas propios.
+# El servicio se llama `api_engine`, igual que en el Equipo 2, para que los flujos
+# usen http://api_engine:8000 y funcionen en ambos n8n sin cambios.
+# ============================================================================
+name: sentinelnutri-eq3
+
+services:
+  api_engine:
+    # Imagen que construye docker-compose.equipo2.yml
+    image: sentinelnutri-api_engine:latest
+    pull_policy: never
+    container_name: sentinelnutri_eq3_api
+    restart: unless-stopped
+    environment:
+      APP_ENV: development
+      SENTINEL_NODE_ID: EQUIPO_3
+      DATABASE_URL: sqlite:////data/sentinelnutri_eq3.db
+      RAW_DATA_DIR: /data/raw
+      MODELS_DIR: /data/models
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2}
+      # Sin token de Telegram a propósito: la API no puede avisar a los canales reales.
+    ports:
+      - "127.0.0.1:${EQ3_API_PORT:-8001}:8000"
+    volumes:
+      - api_data:/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  n8n:
+    # Misma versión que el Equipo 2; subirla en ambos a la vez.
+    image: n8nio/n8n:2.47.3
+    container_name: sentinelnutri_eq3_n8n
+    restart: unless-stopped
+    depends_on:
+      api_engine:
+        condition: service_healthy
+    environment:
+      N8N_SECURE_COOKIE: "false"
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      TELEGRAM_CHAT_ID_S3_APROBACION: ${TELEGRAM_CHAT_ID_PRUEBAS:-}
+      TELEGRAM_CHAT_ID_S5_CONSEJO_REGIONAL: ${TELEGRAM_CHAT_ID_PRUEBAS:-}
+      TELEGRAM_CHAT_ID_ADMIN_TECH: ${TELEGRAM_CHAT_ID_PRUEBAS:-}
+      WEBHOOK_URL: http://${EQ3_LAN_IP:-localhost}:${EQ3_N8N_PORT:-5679}/
+      GENERIC_TIMEZONE: America/Lima
+      TZ: America/Lima
+    ports:
+      - "${EQ3_N8N_PORT:-5679}:5678"
+    volumes:
+      - n8n_data:/home/node/.n8n
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5678/healthz || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  api_data:
+  n8n_data:

@@ -120,6 +120,8 @@ El diseño combina cuatro decisiones:
 | Base de datos | SQLite | PostgreSQL 16 |
 | Función | Código, pruebas, notebooks en Colab | Todo el stack en vivo |
 
+El **Equipo 3** (Acer Aspire A315-59, i7-1255U, 16 GB, Windows 11) desarrolla flujos n8n de un módulo complementario desde el navegador, en un n8n separado (`:5679`) que corre en el Docker del Equipo 2. Ver `workflows_n8n/equipo3/README.md`.
+
 `src/sentinelnutri/config/node_detector.py` reconoce en qué equipo corre. Usa, en este orden: variables de entorno, archivo `.node_override` y huella de hardware.
 
 ### Reparto de discos en el Equipo 2
@@ -634,7 +636,7 @@ Repositorio público, rama principal `main`.
 
 ## 18. Configuración y variables de entorno
 
-Plantillas: `config/.env.equipo1.example` y `config/.env.equipo2.example`. Copiar sin el sufijo `.example` y completar.
+Plantillas: `config/.env.equipo1.example`, `config/.env.equipo2.example` y `config/.env.equipo3.example`. Copiar sin el sufijo `.example` y completar.
 
 | Variable | Uso | Secreta |
 | :--- | :--- | :---: |

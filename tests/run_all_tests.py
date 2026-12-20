@@ -26,7 +26,7 @@ from tests.unit.test_catboost_shap_contract import (
     test_catboost_shap_local_additivity_and_s5_threshold,
 )
 from tests.unit.test_scrapers_and_ubigeo import (
-    test_node_detector_identifies_equipo1_or_equipo2,
+    test_node_detector_identifies_equipo1_2_or_3,
     test_sien_mef_midis_and_senamhi_parsers,
     test_ubigeo_harmonizer_covers_100_huancavelica_districts,
 )
@@ -64,7 +64,7 @@ def test_strict_privacy_guard_manual() -> None:
 
 
 def _detected_node_label() -> str:
-    """Devuelve 'EQUIPO 1' o 'EQUIPO 2' según el detector de nodo; nunca interrumpe la suite."""
+    """Devuelve 'EQUIPO 1', 'EQUIPO 2' o 'EQUIPO 3' según el detector de nodo; nunca interrumpe la suite."""
     try:
         from sentinelnutri.config.node_detector import detect_current_node
 
@@ -86,7 +86,7 @@ def main() -> None:
         ("Ética de Scraping: Respeto a robots.txt", test_robots_txt_compliance),
         ("Ética de Scraping: User-Agent académico FIIS-UNI", test_academic_user_agent_validation),
         ("Motor CatBoost + SHAP: Aditividad local y umbral S5 (>25%)", test_catboost_shap_local_additivity_and_s5_threshold),
-        ("Infraestructura Dual: Detección automática Equipo 1 vs Equipo 2", test_node_detector_identifies_equipo1_or_equipo2),
+        ("Infraestructura: Detección automática Equipo 1, 2 o 3", test_node_detector_identifies_equipo1_2_or_3),
         ("Armonizador ETL: Catálogo de los 100 distritos de Huancavelica", test_ubigeo_harmonizer_covers_100_huancavelica_districts),
         ("Scrapers Especializados: Parsers SIEN-HIS, MEF PAN, MIDIS y SENAMHI", test_sien_mef_midis_and_senamhi_parsers),
         ("Red-Team QA 1: Blindaje recursivo Ley N.° 29733 (anidados y variantes)", test_red_team_1_privacy_guard_nested_and_variant_keys),

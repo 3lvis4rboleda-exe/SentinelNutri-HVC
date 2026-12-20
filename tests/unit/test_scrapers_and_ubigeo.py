@@ -1,9 +1,9 @@
 """
 Pruebas Unitarias de Armonización de Ubigeos (100 distritos de Huancavelica),
-Detección Automática de Nodo (Equipo 1 vs Equipo 2) y Parsers de los 6 Scrapers.
+Detección Automática de Nodo (Equipo 1, 2 o 3) y Parsers de los 6 Scrapers.
 """
 
-from sentinelnutri.config import detect_current_node
+from sentinelnutri.config import classify_hardware, detect_current_node
 from sentinelnutri.infrastructure.etl.ubigeo_harmonizer import (
     normalize_ubigeo_code,
     resolve_ubigeo_by_name,
@@ -14,10 +14,17 @@ from sentinelnutri.infrastructure.scrapers.senamhi_scraper import SenamhiScraper
 from sentinelnutri.infrastructure.scrapers.sien_ins_scraper import SienInsScraper
 
 
-def test_node_detector_identifies_equipo1_or_equipo2() -> None:
+def test_node_detector_identifies_equipo1_2_or_3() -> None:
     node = detect_current_node()
-    assert node.node_id in ("EQUIPO_1", "EQUIPO_2")
+    assert node.node_id in ("EQUIPO_1", "EQUIPO_2", "EQUIPO_3")
     assert len(node.pending_tags_for_this_machine) >= 1
+
+    win11 = "Microsoft Windows 11 Pro"
+    # Equipo 3: el Windows 11 no debe confundirlo con el Equipo 1.
+    assert classify_hardware("12th Gen Intel(R) Core(TM) i7-1255U", hostname="USER", os_caption=win11) == "EQUIPO_3"
+    assert classify_hardware("13th Gen Intel(R) Core(TM) i7-1355U", hostname="ELVIS", os_caption=win11) == "EQUIPO_1"
+    assert classify_hardware("Intel(R) Core(TM) i7-7700HQ CPU @ 2.80GHz", gpu_name="NVIDIA GeForce GTX 1050") == "EQUIPO_2"
+    assert classify_hardware("CPU desconocida", os_caption="Linux") is None
 
 
 def test_ubigeo_harmonizer_covers_100_huancavelica_districts() -> None:

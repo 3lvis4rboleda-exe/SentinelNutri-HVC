@@ -2,8 +2,8 @@
 CLI de Administración y Orquestación Local — SentinelNutri-HVC (Ejecutable desde Equipo 1 o Equipo 2).
 
 Comandos:
-- `whoami`: Detecta e imprime automáticamente si estás en el EQUIPO 1 (Estación de Desarrollo)
-  o en el EQUIPO 2 (Servidor Local con SSD + HDD 1TB + GTX 1050).
+- `whoami`: Detecta e imprime automáticamente si estás en el EQUIPO 1 (Estación de Desarrollo),
+  el EQUIPO 2 (Servidor Local con SSD + HDD 1TB + GTX 1050) o el EQUIPO 3 (Desarrollo n8n).
 - `bootstrap`: Inicializa la BD, ejecuta el Backfill Histórico (2014-2024), evalúa el motor CatBoost+SHAP
   y simula un ciclo completo del Agente Supervisor con las 6 herramientas y las 3 reglas fijas.
 """

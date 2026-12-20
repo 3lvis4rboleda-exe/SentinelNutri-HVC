@@ -25,6 +25,18 @@
       "hdd_root": "D:/SentinelNutri/hdd",
       "raw_data_dir": "D:/SentinelNutri/hdd/raw",
       "models_dir": "D:/SentinelNutri/hdd/models"
+    },
+    "EQUIPO_3": {
+      "node_id": "EQUIPO_3",
+      "role_name": "Equipo 3 — Desarrollo n8n del Módulo Complementario (por navegador, en el Docker del Equipo 2)",
+      "hostnames": ["USER"],
+      "cpu_substrings": ["i7-1255U", "1255U"],
+      "os_substrings": ["Windows 11"],
+      "gpu_expected": "Intel Iris Xe (sin GPU dedicada)",
+      "default_env_template": "config/.env.equipo3.example",
+      "default_database_url": "sqlite:///./data/sentinelnutri_dev.db",
+      "raw_data_dir": "./data/raw",
+      "models_dir": "./data/models"
     }
   }
 }

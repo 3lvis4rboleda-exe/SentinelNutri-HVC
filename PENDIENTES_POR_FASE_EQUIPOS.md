@@ -1,4 +1,4 @@
-# Hoja de Ruta y Pendientes por Fase: Equipo 1 vs. Equipo 2 — SentinelNutri-HVC
+# Hoja de Ruta y Pendientes por Fase: Equipos 1, 2 y 3 — SentinelNutri-HVC
 
 **Proyecto:** SentinelNutri-HVC: Sistema Inteligente de Alerta Temprana para el Sistema 4 del MSV, Región Huancavelica  
 **Curso:** Modelo de Sistema Viable (MSV) — FIIS UNI  
@@ -14,6 +14,12 @@
 | **`[EQUIPO 1 -> COLAB]`** | **Google Colab (Nube Gratuita)** | Runtimes CPU / GPU T4 gratuitos de Google | Ejecución desde el navegador del **Equipo 1** del entrenamiento pesado de `CatBoost + SHAP`, validación cruzada estratificada ($\text{AUC} \ge 0,90$) y exportación de `.cbm` y gráficas para el informe. |
 | **`[EQUIPO 2 - SSD]`** | **Servidor Local (Disco Sólido)** | Intel Core i7-7700HQ · 16 GB RAM · **SSD 447 GB (`C:\`)** · **Windows 10** | Aloja Docker Desktop y los contenedores activos de respuesta rápida: `PostgreSQL 16`, `n8n Community Edition`, `FastAPI + Playwright`, `Streamlit` y `cloudflared` (**Cloudflare Tunnel**). |
 | **`[EQUIPO 2 - HDD + GPU]`** | **Servidor Local (Disco Duro + GPU)** | **HDD 1 TB (`D:\`)** + **GPU NVIDIA GTX 1050 (4 GB VRAM)** · **Windows 10** | **HDD (`D:\`):** Almacena archivos crudos descargados (`/raw`), respaldos de BD (`/backups`), modelos entrenados (`/models`) y pesos de LLM (`/ollama_models`).<br/>**GPU GTX 1050:** Acelera `Ollama` (`llama3.2`) como respaldo local gratuito. |
+| **`[EQUIPO 3]`** | **Desarrollo n8n (Módulo Complementario)** | Acer Aspire A315-59 · Intel Core i7-1255U · 16 GB RAM · SSD 477 GB · **Windows 11** | Desarrollo de flujos `n8n` complementarios a Sentinel por navegador, en un `n8n` separado (`:5679`) que corre en el Docker del Equipo 2. |
+
+### Pendientes del `[EQUIPO 3]`
+- [x] Detección automática, configuración, Docker Compose, script de inicio y guía (`workflows_n8n/equipo3/README.md`), creados desde el Equipo 2.
+- [ ] Entrar desde el Equipo 3 a `http://<IP_LAN_EQUIPO_2>:5679` y crear la cuenta de n8n.
+- [ ] Definir el alcance del módulo complementario y crear su primer flujo (`10_*.json`).
 
 ---
 

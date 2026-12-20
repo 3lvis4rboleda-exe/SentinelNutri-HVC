@@ -39,13 +39,14 @@ Este archivo es leído automáticamente por Antigravity en cada sesión y turno 
 
 ## 2. Infraestructura Dual de Costo Cero y Detección Automática de Nodo (Tabla 3)
 
-> **Regla de Detección Automática (Equipo 1 vs Equipo 2):** Como la carpeta del proyecto puede sincronizarse por **OneDrive** o clonarse por **Git** entre ambas computadoras, Antigravity y el código Python detectan automáticamente en qué máquina están corriendo mediante [`src/sentinelnutri/config/node_detector.py`](file:///c:/Users/arbol/OneDrive/Univesidad_Nacional_de_Ingenieria/Ciclo_8/MSV/SentinelNutri-HVC/src/sentinelnutri/config/node_detector.py) y el comando:
+> **Regla de Detección Automática (Equipo 1, 2 o 3):** Como la carpeta del proyecto puede sincronizarse por **OneDrive** o clonarse por **Git** entre las computadoras, Antigravity y el código Python detectan automáticamente en qué máquina están corriendo mediante [`src/sentinelnutri/config/node_detector.py`](file:///c:/Users/arbol/OneDrive/Univesidad_Nacional_de_Ingenieria/Ciclo_8/MSV/SentinelNutri-HVC/src/sentinelnutri/config/node_detector.py) y el comando:
 > ```powershell
 > $env:PYTHONPATH="src;."; python -m sentinelnutri.cli whoami
 > ```
+> - Si detecta CPU `i7-1255U` $\rightarrow$ **`EQUIPO_3` (Desarrollo n8n del módulo complementario)**. Se evalúa primero, porque también usa Windows 11.
 > - Si detecta `Hostname=ELVIS` o CPU `i7-1355U` o `Windows 11 Pro` $\rightarrow$ **`EQUIPO_1` (Estación de Desarrollo)**.
 > - Si detecta CPU `i7-7700HQ` o GPU `NVIDIA GTX 1050` o `D:\SentinelNutri\hdd` $\rightarrow$ **`EQUIPO_2` (Servidor Local)**.
-> - También se puede forzar localmente creando un archivo `.node_override` (ignorado por Git) con el texto `EQUIPO_1` o `EQUIPO_2`.
+> - También se puede forzar localmente creando un archivo `.node_override` (ignorado por Git) con el texto `EQUIPO_1`, `EQUIPO_2` o `EQUIPO_3`.
 
 1. **Equipo 1 — Estación de Desarrollo (Hostname: `ELVIS`):**
    - **Hardware/SO:** Intel Core i7-1355U · 16 GB RAM · SSD 477 GB · Windows 11 Pro.
@@ -56,6 +57,11 @@ Este archivo es leído automáticamente por Antigravity en cada sesión y turno 
    - **En HDD (`D:\SentinelNutri\hdd\`):** Archivos crudos descargados (`/raw`), modelos entrenados (`/models/catboost_dci_hvc.cbm`), respaldos de BD (`/backups`) y pesos de Ollama (`/ollama_models`).
    - **GPU GTX 1050 (4 GB):** Ejecuta **Ollama (`llama3.2`)** nativo en Windows 10 como LLM de respaldo local (`http://host.docker.internal:11434`).
    - **Cloudflare Tunnel (`cloudflared`):** Publica `n8n` con HTTPS seguro sin abrir puertos del router, permitiendo aprobar recomendaciones desde el celular y protegiendo Windows 10.
+
+3. **Equipo 3 — Desarrollo n8n del Módulo Complementario (Hostname: `USER`):**
+   - **Hardware/SO:** Acer Aspire A315-59 · Intel Core i7-1255U · 16 GB RAM · SSD 477 GB · Intel Iris Xe · Windows 11.
+   - **Rol:** Desarrollar flujos `n8n` complementarios a Sentinel desde el navegador. **No tiene Docker:** su `n8n` corre en el Docker del Equipo 2, en `http://<IP_LAN_EQUIPO_2>:5679` (`deploy/docker-compose.equipo3.yml`, proyecto `sentinelnutri-eq3`: `n8n` `2.47.3` + `api_engine` de pruebas con SQLite en `127.0.0.1:8001`), con datos y credenciales separados del stack en vivo.
+   - **Archivos:** `config/.env.equipo3.example`, `deploy/scripts_equipo2/05_iniciar_n8n_equipo3.ps1` y `workflows_n8n/equipo3/` (guía en su `README.md`; flujos numerados desde `10_`).
 
 ---
 
@@ -173,6 +179,7 @@ Generados automáticamente por [`src/sentinelnutri/application/export_artifacts_
 | 2026-12-18 | `a24e722` | Scrapers: corrige URLs caídas del catálogo de fuentes (`SIEN_HIS`: `web.ins.gob.pe` con certificado no confiable -> colección INS en gob.pe; `MIDIS_PROGRAMAS`: `sdv.midis.gob.pe` ya no resuelve -> Geoportal GeoMIDIS) y `PORTAL_URL` de `sien_ins_scraper.py`/`midis_playwright.py`. CI en verde `25/25`. |
 | 2026-12-18 | `Equipo 2` | Validación E2E en vivo y correcciones: `scripts/casos_uso_e2e_msv.py` (3 casos de uso, `40/40` verificaciones), **Regla Fija 3 definitiva** (`HumanDecisionAlreadyRecordedError`, `UPDATE` condicional atómico, HTTP `409`), `notificaciones_s5` con entrega real de Telegram/Gmail + log de fallos, contenedores `api_engine` y `dashboard` reconstruidos, y **n8n**: `3` flujos publicados/activos (estaban inactivos), `errorWorkflow` conectado, `7` ejecuciones HITL huérfanas canceladas y Ciclo Supervisor en vivo sincronizado con el repositorio (`17` nodos). Suite `25/25`. |
 | 2026-12-18 | `Equipo 2` | Informe APA 7 de casos de uso E2E (`entregables/casos_uso/SentinelNutri_HVC_Casos_de_Uso_E2E_APA7.{docx,pdf}`, `32` pp., índices de contenido, tablas y figuras, `16` figuras: Dashboard, `n8n` y Telegram en vivo; ejecución `31` con rechazo humano verificado en vivo, alerta `39` `RECHAZADO`) y correcciones detectadas en las capturas de Telegram: la Herramienta 5 completa `dci_actual_pct` con la última predicción (antes ponía `20,0 %`), escape de Markdown en el cliente Telegram de Python, mensajes `sendMessage` de `n8n` en HTML sin pie publicitario y nodos renombrados `Ollama Local · Modelo Principal` / `Gemini · Modelo de Respaldo`. Flujos reimportados y publicados conservando credenciales y `errorWorkflow`; suite `25/25`. |
+| 2026-12-20 | `Equipo 2` | Crea el espacio del **Equipo 3** (i7-1255U): detección automática (`classify_hardware` en `node_detector.py`), registro en `nodes_registry.json`, `n8n` de desarrollo propio en el Docker del Equipo 2 (`:5679`) y guía en `workflows_n8n/equipo3/README.md`. Suite `25/25`. Pendiente entrar desde la máquina real. |
 
 ### Pendientes Reales del Equipo 2
 - [x] Contenedores Docker levantados y aislados (`postgres`, `api_engine`, `n8n`, `dashboard`, `cloudflared`).

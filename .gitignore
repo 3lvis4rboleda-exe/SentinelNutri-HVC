@@ -13,6 +13,7 @@ build/
 .node_override
 config/.env.equipo1
 config/.env.equipo2
+config/.env.equipo3
 
 # Datos locales y artefactos pesados (van en el HDD de 1 TB del Equipo 2)
 data/raw/
