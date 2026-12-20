@@ -1,6 +1,10 @@
 """Formato breve para Ollama. El grafo expandido pasa por el contrato habitual."""
 
+import re
+from collections import defaultdict
+from difflib import SequenceMatcher
 from typing import Annotated, Literal
+from unicodedata import normalize
 
 from pydantic import Field, create_model
 
@@ -91,6 +95,63 @@ def node(key, kind, text, sources, reason):
 
 def edge(start, end, kind, reason):
     return {"origen": start, "destino": end, "tipo": kind, "razon": reason}
+
+
+def _words(text):
+    folded = normalize("NFC", text).casefold().translate(str.maketrans("áéíóúü", "aeiouu"))
+    return re.findall(r"[^\W_]+", folded)
+
+
+def _changed(left, right):
+    """Filtra erratas por palabra para conservar cambios breves como añadir «no»."""
+    if len(left) != len(right):
+        return True
+    for a, b in zip(left, right, strict=True):
+        if a == b:
+            continue
+        # No equiparar cifras, códigos ni palabras cortas por semejanza.
+        if not (a.isalpha() and b.isalpha()) or min(len(a), len(b)) < 4:
+            return True
+        if SequenceMatcher(None, a, b).ratio() < 0.8:
+            return True
+    return False
+
+
+def _ports(graph, field):
+    by_node = defaultdict(list)
+    for port in graph[field]:
+        by_node[port["nodo"]].append(_words(port["texto"]))
+    return by_node
+
+
+def revision_changes(previous, current):
+    """Devuelve el resumen y los IDs afectados, sin contar orden, fuentes ni justificaciones."""
+    before = {n["id"]: n for n in previous["nodes"]}
+    after = {n["id"]: n for n in current["nodes"]}
+    changes = {}
+    for key in sorted(before.keys() | after.keys()):
+        old, new = before.get(key, {}), after.get(key, {})
+        a, b = old.get("texto", "Ausente"), new.get("texto", "Ausente")
+        if old.get("tipo") != new.get("tipo") or _changed(_words(a), _words(b)):
+            changes[key] = {"antes": a, "despues": b}
+    affected = set(changes)
+
+    def links(graph):
+        return {(e["origen"], e["destino"], e["tipo"]) for e in graph["edges"]}
+
+    changed_links = links(previous) ^ links(current)
+    if changed_links:
+        changes["dependencias"] = "Se modificaron relaciones entre actividades."
+        for start, end, _ in changed_links:
+            affected.update((start, end))
+    for field, label in (("inputs", "entradas"), ("outputs", "salidas")):
+        left, right = _ports(previous, field), _ports(current, field)
+        for key in left.keys() | right.keys():
+            a, b = sorted(left[key]), sorted(right[key])
+            if len(a) != len(b) or any(_changed(x, y) for x, y in zip(a, b, strict=True)):
+                changes[label] = f"Se modificaron las {label} del modelo."
+                affected.add(key)
+    return changes, affected
 
 
 def individual_graph(draft, system):

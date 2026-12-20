@@ -52,6 +52,8 @@ Para revertir, detener el supervisor, conservar los datos y restaurar la imagen 
 
 ## Qué se pide a llama3.2
 
+La API asigna `num_predict: 800` a cada turno de la entrevista. El nodo **Preparar evaluación** de SSDM-00 asigna `num_predict: 600` al evaluador. Al desplegar la rama, actualizar también ese nodo desde `10_ssdm_00.json`. Si se reproduce el supervisor mediante un script, usar los mismos límites.
+
 En la entrevista, si el modelo señala un tema pendiente y omite la pregunta, la API formula una pregunta para ese tema. La respuesta sigue a cargo del actor. Al cerrar el tercer turno, los temas pendientes quedan en `gaps`. Conviene revisarlos antes de interpretar los productos siguientes.
 
 El agente elige el verbo y el objeto de O3 una vez. La API conserva esa actividad al componer O4 y el nodo central de O6. El campo W de CATWOE reúne la referencia a O2 y la justificación del agente. Revisar la calidad de los textos además de su validez estructural.
@@ -60,7 +62,11 @@ Para reducir errores de copia en los grafos, el agente entrega un borrador breve
 
 La API expande el borrador a nodos, aristas, entradas y salidas. Tanto los borradores expandidos como los grafos completos pasan los mismos controles de estructura, fuentes, dependencias y evaluación. Las etiquetas de origen identifican el material disponible para contrastar cada afirmación. La revisión académica del contenido sigue siendo necesaria.
 
-En O9, cada actor recibe el grafo y su propia entrevista. Desde la segunda ronda recibe también su voto previo y la respuesta a su objeción, si la hubo. «No valida» y «Valida con cambios» exigen observación y propuesta. La API rechaza una conciliación que acepta total o parcialmente una objeción y devuelve idénticos nodos, aristas, entradas y salidas. Este control detecta una copia del grafo. Queda por revisar si cada modificación resuelve el problema señalado.
+En O9, cada actor recibe el grafo y su propia entrevista. Desde la segunda ronda recibe también su voto previo y la respuesta a su objeción, si la hubo. «No valida» y «Valida con cambios» exigen observación y propuesta.
+
+La API comprueba por separado cada aceptación total o parcial. Exige modificar la actividad indicada en el voto, una arista que entre o salga de ella, o sus entradas o salidas. Si STK-02 objeta P1, cambiar solo P5 deja la objeción pendiente y la API devuelve el actor y el elemento que requieren corrección. Reordenar el grafo o cambiar solo las fuentes o justificaciones resulta insuficiente.
+
+El filtro de erratas compara palabras sin distinguir mayúsculas, tildes o puntuación. Considera posibles erratas las palabras alfabéticas de al menos cuatro letras con similitud de 0,8 o más según `SequenceMatcher`. Es una aproximación. Queda por comprobar si el cambio resuelve el problema señalado.
 
 ## Verificación
 

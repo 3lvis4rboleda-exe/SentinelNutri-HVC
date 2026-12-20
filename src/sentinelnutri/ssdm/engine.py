@@ -5,7 +5,14 @@ from collections import defaultdict
 from copy import deepcopy
 
 from .contracts import ACTORS, CONTRACTS, LENSES, Evaluation, check, check_graph, infinitive
-from .graphs import VERBS, IndividualDraft, individual_graph, integrated_draft, integrated_graph
+from .graphs import (
+    VERBS,
+    IndividualDraft,
+    individual_graph,
+    integrated_draft,
+    integrated_graph,
+    revision_changes,
+)
 
 CASE = "Barreras institucionales, organizacionales y tecnológicas al uso coordinado de las alertas de SentinelNutri en Huancavelica"
 VERSION = "ssdm-2"
@@ -76,7 +83,7 @@ TASKS = {
         "Si validas sin reservas deja observacion y propuesta vacías."
     ),
     "revision": GRAPH_RULES
-    + " Concilia y devuelve candidato completo. Decide aceptar, aceptar parcialmente o rechazar cada observación usando su código STK como referencia. Si aceptas total o parcialmente, incorpora el cambio al grafo. Justifica y conserva los orígenes.",
+    + " Concilia y devuelve candidato completo. Decide aceptar, aceptar parcialmente o rechazar cada observación usando su código STK como referencia. Por cada aceptación total o parcial, modifica la actividad indicada en elemento o sus conexiones. Una corrección ortográfica es insuficiente. Justifica y conserva los orígenes.",
 }
 AGENTS = {
     "00": 1,
@@ -304,7 +311,7 @@ def request(job, data, model, repair=None):
     # Límite de seguridad frente a bucles de generación (p. ej. repetir un tema).
     limit = {
         "00": 1000,
-        "01": 420,
+        "01": 800,
         "02": 200,
         "03": 220,
         "04": 440,
@@ -396,22 +403,6 @@ def validate(job, data, content, evaluation):
                 any(ref.startswith("O7/") for node in obj["nodes"] for ref in node["fuentes"]),
                 "nodes.fuentes: conservar procedencia O7",
             )
-        if k == "revision":
-            before = {p["id"]: p for p in ctx["modelo"]["nodes"]}
-            after = {p["id"]: p for p in obj["nodes"]}
-            obj["cambios"] = {
-                key: {
-                    "antes": before.get(key, {}).get("texto", "Ausente"),
-                    "despues": after.get(key, {}).get("texto", "Ausente"),
-                }
-                for key in sorted(before.keys() | after.keys())
-                if before.get(key) != after.get(key)
-            }
-            if ctx["modelo"]["edges"] != obj["edges"]:
-                obj["cambios"]["dependencias"] = "Se modificaron relaciones entre actividades."
-            for field, label in (("inputs", "entradas"), ("outputs", "salidas")):
-                if ctx["modelo"][field] != obj[field]:
-                    obj["cambios"][label] = f"Se modificaron las {label} del modelo."
     if "decisiones" in obj:
         refs = ctx.get("referencias", ctx.get("observaciones"))
         valid = (
@@ -426,10 +417,16 @@ def validate(job, data, content, evaluation):
             "decisiones: resolver cada referencia una vez",
         )
         if k == "revision":
-            check(
-                obj["cambios"] or all(d["decision"] == "rechazar" for d in obj["decisiones"]),
-                "decisiones: se aceptó una observación sin cambios en el grafo",
-            )
+            obj["cambios"], affected = revision_changes(ctx["modelo"], obj)
+            for decision in obj["decisiones"]:
+                if decision["decision"] == "rechazar":
+                    continue
+                actor = decision["referencia"]
+                element = refs[actor]["elemento"]
+                check(
+                    element in affected,
+                    f"decisiones.{actor}: modificar {element} o sus conexiones para aceptar la observación",
+                )
         else:
             obj["matriz"] = refs
     if k == "voto":

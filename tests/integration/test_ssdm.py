@@ -3,7 +3,9 @@
 import json
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
 from io import BytesIO
+from itertools import pairwise
 
 import pytest
 from fastapi import FastAPI, HTTPException
@@ -14,7 +16,7 @@ from scripts.ssdm_fixture import advance, message
 from scripts.ssdm_workflows import OUT, build
 from sentinelnutri.ssdm.api import Result, install
 from sentinelnutri.ssdm.contracts import ACTORS, dependencies
-from sentinelnutri.ssdm.engine import context, index, profiles
+from sentinelnutri.ssdm.engine import context, index, profiles, validate
 from sentinelnutri.ssdm.exports import export
 from sentinelnutri.ssdm.store import Store, load, write_event
 
@@ -157,7 +159,7 @@ def test_interviewer_fills_question_but_never_actor_evidence(store):
     assert following["key"] == "01:STK-01:2"
     question = json.loads(following["body"]["prompt"])["pregunta"]
     assert question == saved["repregunta"] and "cambio" in question
-    assert following["body"]["options"]["num_predict"] == 420
+    assert following["body"]["options"]["num_predict"] == 800
     assert following["body"]["keep_alive"] == "15m"
 
 
@@ -214,6 +216,23 @@ def test_invalid_config_keeps_msv_alive(monkeypatch, tmp_path, caplog, users, se
         assert client.get("/sala6/").status_code == 404
     assert "Sala 6 desactivada" in caplog.text
     assert "reservada" not in caplog.text and cidrs not in caplog.text
+
+
+def test_n8n_evaluation_budget(store):
+    store.create("a", "limits", "auto")
+    store.result(message(store.claim()))
+    job = store.claim()
+    flow = json.loads((OUT / "10_ssdm_00.json").read_text(encoding="utf8"))
+    node = next(n for n in flow["nodes"] if n["name"] == "Preparar evaluación")
+    js = """
+const {expr, job}=JSON.parse(require('fs').readFileSync(0,'utf8'));
+const result=new Function('$','$json','return ('+expr+')')(
+    ()=>({first:()=>({json:job})}),{response:'{}'});
+console.log(JSON.stringify(result.body.options));
+"""
+    args = json.dumps({"expr": node["parameters"]["jsonOutput"][3:-2], "job": job})
+    options = json.loads(subprocess.check_output(["node", "-e", js], input=args.encode()))
+    assert options == {**job["body"]["options"], "num_predict": 600}
 
 
 def test_n8n_invalid_json_consumes_attempt(tmp_path, monkeypatch):
@@ -291,6 +310,91 @@ def test_graph_repair_and_isolation(store):
     assert store.events(r["id"], "a", 0, 500)[-1]["draft"]["nodes"]
 
 
+@pytest.fixture
+def revision_p1():
+    labels = [
+        "Recibir alertas",
+        "Revisar datos",
+        "Cotejar registros",
+        "Derivar casos",
+        "Evaluar estategias",
+        "Coordinar alertas",
+    ]
+    keys = ["P1", "P2", "P3", "P4", "P5", "C"]
+    model = {
+        "descripcion": "Trámite de alertas",
+        "nodes": [
+            {
+                "id": key,
+                "tipo": "central" if key == "C" else "proceso",
+                "texto": label,
+                "fuentes": ["O7/" + key],
+                "razon": "Trámite sectorial",
+            }
+            for key, label in zip(keys, labels, strict=True)
+        ],
+        "edges": [
+            {"origen": a, "destino": b, "tipo": "dependencia", "razon": "Entrega del registro"}
+            for a, b in pairwise(keys)
+        ],
+        "inputs": [{"nodo": "P1", "texto": "Alertas distritales"}],
+        "outputs": [{"nodo": "C", "texto": "Casos derivados"}],
+    }
+    data = {"08::1": model, **{f"voto:{actor}:1": {"veredicto": "Valida"} for actor in ACTORS}}
+    data["voto:STK-02:1"] = {"veredicto": "No valida", "elemento": "P1"}
+    draft = deepcopy(model)
+    draft["decisiones"] = [
+        {"referencia": "STK-02", "decision": "aceptar", "razon": "Cambiar recepción"}
+    ]
+
+    def submit():
+        return validate(
+            {"kind": "revision", "actor": "", "number": 1},
+            data,
+            draft,
+            {"acepta": True, "motivo": "Evaluación favorable"},
+        )
+
+    return data, draft, submit
+
+
+@pytest.mark.parametrize("decision", ["aceptar", "aceptar parcialmente"])
+def test_revision_p1_rejects_only_changing_p5(revision_p1, decision):
+    _, draft, submit = revision_p1
+    draft["decisiones"][0]["decision"] = decision
+    for text in ("Evaluar estrategias", "Analizar los retrasos de la red"):
+        draft["nodes"][4]["texto"] = text
+        with pytest.raises(ValueError, match="STK-02.*P1"):
+            submit()
+
+
+def test_revision_checks_each_vote_and_incident_edges(revision_p1):
+    data, draft, submit = revision_p1
+    data["voto:STK-03:1"] = {"veredicto": "Valida con cambios", "elemento": "P5"}
+    draft["decisiones"].append(
+        {"referencia": "STK-03", "decision": "aceptar parcialmente", "razon": "Incluir retrasos"}
+    )
+    draft["nodes"][4]["texto"] = "Evaluar estrategias"
+    draft["edges"][0]["destino"] = "P3"
+    with pytest.raises(ValueError, match="STK-03.*P5"):
+        submit()
+    draft["nodes"][4]["texto"] = "Evaluar retrasos de las alertas"
+    assert "dependencias" in submit()["cambios"]
+
+
+def test_revision_ignores_metadata_and_unrelated_connections(revision_p1):
+    _, draft, submit = revision_p1
+    draft["nodes"][0].update(texto="RECIBIR  alértas.", razon="Otra explicación", fuentes=["O7/P2"])
+    draft["edges"][0]["razon"] = "Explicación distinta"
+    draft["edges"][3]["destino"] = "C"
+    draft["edges"].reverse()
+    draft["outputs"][0]["texto"] = "Casos pendientes"
+    with pytest.raises(ValueError, match="STK-02.*P1"):
+        submit()
+    draft["inputs"][0]["texto"] = "Alertas sin responsable"
+    assert "entradas" in submit()["cambios"]
+
+
 def test_compact_graphs_keep_sources_and_require_real_decisions(store):
     run = store.create("a", "compact", "auto")
     reason = "La demora de la recepción retrasa el siguiente paso."
@@ -349,9 +453,9 @@ def test_compact_graphs_keep_sources_and_require_real_decisions(store):
                 assert "decisiones.STK-10" in store.result(answer)["detail"]
                 answer.lease = store.claim()["lease"]
                 answer.content = draft
-                assert "sin cambios en el grafo" in store.result(answer)["detail"]
+                assert "STK-10" in store.result(answer)["detail"]
                 answer.lease = store.claim()["lease"]
-                draft["procesos"][0]["objeto"] = "alertas sin confirmación comunitaria"
+                draft["central"]["objeto"] = "alertas sin confirmación comunitaria"
             answer.content = draft
         if k == "voto":
             valid, objection = job["body"]["format"]["anyOf"]

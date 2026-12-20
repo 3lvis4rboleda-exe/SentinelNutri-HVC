@@ -226,7 +226,7 @@ La revisión del supervisor SSDM-00 conserva los temas sin evidencia en `gaps`, 
 
 Los formatos breves de Ollama se definen en `engine.py` y `graphs.py`. Mantener los contratos de productos completos, la evaluación y el control de procedencia al cambiar el formato de generación.
 
-El ensayo híbrido de la Sala 6 llegó a O9 en dos rondas. El control de conciliaciones sin cambios se incorporó después de ese ensayo. Verificarlo en el despliegue de pruebas del Equipo 2.
+El ensayo híbrido de la Sala 6 llegó a O9 en dos rondas. Tras la segunda revisión del PR #1, cada objeción aceptada exige cambios en la actividad señalada o en sus conexiones. La entrevista usa 800 tokens y el evaluador de SSDM-00 usa 600. La prueba completa con estos ajustes queda a cargo del Equipo 2.
 
 [Guía de uso, pruebas y despliegue](docs/SALA_6_SSDM.md) · React en sala6/, FastAPI en src/sentinelnutri/ssdm/, migración V4 y once flujos de desarrollo en workflows_n8n/equipo3/.
 
