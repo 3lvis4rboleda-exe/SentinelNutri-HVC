@@ -2,6 +2,7 @@
 
 import re
 from collections import defaultdict
+from copy import deepcopy
 from difflib import SequenceMatcher
 from typing import Annotated, Literal
 from unicodedata import normalize
@@ -261,6 +262,40 @@ def integrated_draft(kind, ctx, sources):
         central=(central, ...),
         **fields,
     )
+
+
+def revision_draft(ctx):
+    """Solo decisiones y actividades objetadas. La API conserva el resto del candidato."""
+    refs = ctx["observaciones"]
+    elements = sorted({vote["elemento"] for vote in refs.values()})
+    return create_model(
+        "Conciliacion",
+        __base__=Schema,
+        decisiones=(keyed("Decisiones", dict.fromkeys(refs, Response)), ...),
+        actividades=(keyed("Actividades", dict.fromkeys(elements, Activity)), ...),
+    )
+
+
+def revised_graph(draft, ctx):
+    d = revision_draft(ctx).model_validate(draft)
+    decisions = [{"referencia": actor, **answer.model_dump()} for actor, answer in d.decisiones]
+    accepted = {
+        ctx["observaciones"][item["referencia"]]["elemento"]
+        for item in decisions
+        if item["decision"] != "rechazar"
+    }
+    new = dict(d.actividades)
+    graph = {
+        key: deepcopy(ctx["modelo"][key])
+        for key in ("descripcion", "nodes", "edges", "inputs", "outputs")
+    }
+    for item in graph["nodes"]:
+        # Si todos los actores que objetaron la actividad son rechazados, queda como estaba.
+        if item["id"] in accepted:
+            activity = new[item["id"]]
+            item.update(texto=f"{activity.verbo} {activity.objeto}", razon=activity.razon)
+    graph["decisiones"] = decisions
+    return graph
 
 
 def integrated_graph(draft, kind, ctx, sources):
