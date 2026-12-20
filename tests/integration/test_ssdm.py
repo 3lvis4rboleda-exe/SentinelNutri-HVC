@@ -12,7 +12,7 @@ from openpyxl import load_workbook
 
 from scripts.ssdm_fixture import advance, message
 from scripts.ssdm_workflows import OUT, build
-from sentinelnutri.ssdm.api import install
+from sentinelnutri.ssdm.api import Result, install
 from sentinelnutri.ssdm.contracts import ACTORS, dependencies
 from sentinelnutri.ssdm.engine import context, index, profiles
 from sentinelnutri.ssdm.exports import export
@@ -143,6 +143,49 @@ def test_legacy_insufficient_resume(store):
     assert store.claim()["key"] == "01:STK-02:1"
 
 
+def test_interviewer_fills_question_but_never_actor_evidence(store):
+    rid = store.create("a", "question", "auto")["id"]
+    store.result(message(store.claim()))
+    first = message(store.claim())
+    first.content.update(faltantes=["cambio", "cambio"], repregunta="")
+    store.result(first)
+    _, items = store.read(rid, "a", True)
+    saved = items[-1]["content"]
+    assert saved["respuesta"] == first.content["respuesta"]
+    assert saved["faltantes"] == ["cambio"]
+    following = store.claim()
+    assert following["key"] == "01:STK-01:2"
+    question = json.loads(following["body"]["prompt"])["pregunta"]
+    assert question == saved["repregunta"] and "cambio" in question
+    assert following["body"]["options"]["num_predict"] == 420
+    assert following["body"]["keep_alive"] == "15m"
+
+
+def test_activity_is_shared_by_system_and_definition(store):
+    rid = store.create("a", "activity", "auto")["id"]
+    while (job := store.claim())["kind"] != "03":
+        store.result(message(job))
+    fields = job["body"]["format"]["properties"]
+    assert "canalizar" in fields["verbo"]["enum"] and "participa" not in fields["verbo"]["enum"]
+    answer = message(job)
+    answer.content = {
+        "verbo": "canalizar",
+        "objeto": "alertas distritales",
+        "contexto": "En la GRDS",
+    }
+    assert store.result(answer)["count"] == 21
+    while (job := store.claim())["kind"] != "04":
+        store.result(message(job))
+    answer = message(job)
+    answer.content.pop("definicion")
+    answer.content["consecuencia"] = "La decisión se demora."
+    assert store.result(answer)["count"] == 31
+    data = index(store.read(rid, "a", True)[1])
+    assert "canalizar alertas distritales" in data["03:STK-01:1"]["sistema"]
+    assert "canalizar alertas distritales" in data["04:STK-01:1"]["definicion"]
+    assert "La decisión se demora." in data["04:STK-01:1"]["definicion"]
+
+
 @pytest.mark.parametrize(
     "users,secret,cidrs",
     [
@@ -243,6 +286,76 @@ def test_graph_repair_and_isolation(store):
             assert "elemento" in json.loads(j["body"]["prompt"])["correccion"]
     assert not j and store.read(r["id"], "a")["status"] == "review"
     assert store.events(r["id"], "a", 0, 500)[-1]["draft"]["nodes"]
+
+
+def test_compact_graphs_keep_sources_and_require_real_decisions(store):
+    run = store.create("a", "compact", "auto")
+    reason = "La demora de la recepción retrasa el siguiente paso."
+    activity = {"verbo": "recibir", "objeto": "alertas distritales", "razon": reason}
+    while job := store.claim():
+        k = job["kind"]
+        ctx = json.loads(job["body"]["prompt"])
+        if k in ("06", "07", "analista", "independiente", "08", "revision"):
+            answer = Result(
+                **{key: job[key] for key in ("key", "run_id", "lease")},
+                execution="prueba",
+                evaluation={"acepta": True, "motivo": reason},
+            )
+        else:
+            answer = message(job)
+        if k == "05":
+            answer.content["W_justificacion_de_O2"] = answer.content.pop("W").split(" · ")[1]
+        if k == "06":
+            answer.content = {
+                "descripcion": reason,
+                "insumo": "Reportes",
+                "entrada": "Alertas",
+                "salida": "Alertas pendientes",
+                "razon_central": reason,
+                "mide": "recepción",
+                "omite": "demoras",
+                "controla": "N1",
+                "fuente_control": "O5",
+                "razon_control": reason,
+                "refuerza": "N2",
+                "razon_refuerzo": reason,
+                **{
+                    f"N{i}": {**activity, "fuente": "O2", "alimenta": f"N{i + 1}"}
+                    for i in range(1, 8)
+                },
+            }
+        if k in ("07", "analista", "independiente", "08", "revision"):
+            source = {} if k == "07" else {"fuente": "O7/C" if k in ("08", "revision") else "base"}
+            draft = {
+                "descripcion": reason,
+                "entrada": "Reportes",
+                "salida": "Alertas pendientes",
+                "procesos": [{**activity, **source, "alimenta": "siguiente"} for _ in range(3)],
+                "central": {**activity, **source},
+            }
+            if k == "07":
+                draft["sintesis"] = reason
+                draft["aportes"] = {a: {"origen": f"{a}/N1", "destino": "C"} for a in ACTORS}
+            if k in ("independiente", "08", "revision"):
+                draft["decisiones"] = {
+                    r: {"decision": "aceptar", "razon": reason}
+                    for r in ctx.get("referencias", ctx.get("observaciones"))
+                }
+            if k == "revision":
+                answer.content = {**draft, "decisiones": {}}
+                assert "decisiones.STK-10" in store.result(answer)["detail"]
+                answer.lease = store.claim()["lease"]
+            answer.content = draft
+        if k == "voto":
+            assert "C" in job["body"]["format"]["properties"]["elemento"]["enum"]
+            answer.content["elemento"] = "C"
+        assert "detail" not in store.result(answer)
+    state, items = store.read(run["id"], "a", True)
+    data = index(items)
+    assert state["status"] == "validated"
+    assert data["06:STK-01:1"]["nodes"][7]["texto"] == "Priorizar distritos con reportes completos"
+    assert data["07::1"]["nodes"][-1]["fuentes"] == [f"{a}/N1" for a in ACTORS]
+    assert data["revision::1"]["decisiones"][0]["referencia"] == "STK-10"
 
 
 @pytest.mark.parametrize("scenario,count", [("consenso", 63), ("pendiente", 62)])

@@ -224,6 +224,8 @@ Generados automáticamente por [`src/sentinelnutri/application/export_artifacts_
 
 La revisión del supervisor SSDM-00 conserva los temas sin evidencia en `gaps`, reanuda ejecuciones antiguas y registra en FastAPI los intentos con JSON inválido. El arranque de MSV tolera errores de configuración de la Sala 6. Las pruebas de integración SSDM requieren Node para validar el JavaScript exportado.
 
+Los formatos breves de Ollama se definen en `engine.py` y `graphs.py`. Mantener los contratos de productos completos, la evaluación y el control de procedencia al cambiar el formato de generación.
+
 [Guía de uso, pruebas y despliegue](docs/SALA_6_SSDM.md) · React en sala6/, FastAPI en src/sentinelnutri/ssdm/, migración V4 y once flujos de desarrollo en workflows_n8n/equipo3/.
 
 - [x] Equipo 3 · Ensayo local con 63 productos, escenario pendiente con 62 e importación de once borradores inactivos.

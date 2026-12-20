@@ -4,9 +4,18 @@ import json
 from collections import defaultdict
 
 from .contracts import ACTORS, CONTRACTS, LENSES, Evaluation, check, check_graph, infinitive
+from .graphs import VERBS, IndividualDraft, individual_graph, integrated_draft, integrated_graph
 
 CASE = "Barreras institucionales, organizacionales y tecnológicas al uso coordinado de las alertas de SentinelNutri en Huancavelica"
 VERSION = "ssdm-2"
+FOLLOW_UP = {
+    "causas": "¿Qué factores dificultan coordinar las alertas?",
+    "rol": "¿Qué haces tú o tu organización cuando se recibe una alerta?",
+    "beneficiarios": "¿Quién se beneficia de la situación actual y por qué?",
+    "víctimas": "¿A quién perjudica la situación actual y cómo?",
+    "restricciones": "¿Qué restricciones externas afectan tu respuesta a las alertas?",
+    "cambio": "¿Cómo responderías a un cambio en la coordinación de las alertas?",
+}
 CANDIDATES = [
     ("Consejo Regional", "Autoridad S5", "README.md · canal algedónico"),
     ("GRDS", "Responsable de aprobación S3", "docs/CASOS_DE_USO_E2E.md · CU-2"),
@@ -30,18 +39,18 @@ SOURCES = {
     }
     for i, (a, b, c) in enumerate(CANDIDATES, 1)
 }
-GRAPH_RULES = """Actividades breves en infinitivo, identificadores únicos, conexiones dirigidas justificadas, entradas y salidas asociadas. Una central. Refleja el problema actual sin soluciones. En grafos integrados omite control individual. Usa exclusivamente las fuentes permitidas, sin prefijos adicionales. Para una adición de coherencia usa fuentes vacías y justifícala en razon."""
+INTEGRATED = {"07", "analista", "independiente", "08", "revision"}
+GRAPH_RULES = """Describe el problema actual, sin soluciones ni control individual. Lista de tres a ocho procesos numerados en orden P1, P2, etc. y una actividad central C. P1 recibe la entrada y C produce la salida. Cada proceso alimenta al siguiente o a C, que sigue al último proceso. Para cada actividad indica verbo y objeto breve y en razon justifica su origen y su vínculo en diez palabras. Usa solo referencias suministradas. Cada decisión requiere un motivo breve."""
 TASKS = {
     "00": "Investigador. Elige diez candidatos distintos, mezcla perfiles documentales e inferidos y explica las dos exclusiones. Formula una única pregunta abierta y neutral sobre causas, rol, beneficiarios, víctimas, restricciones y cambio sin presuponer hechos.",
     "01": "Actor simulado. Contesta en primera persona desde tu rol en 45 palabras. Explica causas, tu papel, beneficiarios, víctimas, restricciones y posición ante el cambio. Resume en 12 palabras. En faltantes indica solo temas sin evidencia en todos los turnos, sin repetir. Si no hay vacíos devuelve [] y repregunta vacía. En otro caso formula una repregunta breve sobre lo que falta. No inventes declaraciones.",
-    "02": "Analista. Expresa la creencia que da sentido al punto de vista y cita identificadores de turnos T1, T2 o T3 realmente utilizados.",
-    "03": "Analista. Identifica el sistema relevante actual con verbo en infinitivo y objeto breve. Incluye literalmente verbo seguido del objeto en sistema.",
-    "04": "Especialista. Define la transformación problemática, responsables, afectados, motivo y condiciones. Conserva literalmente verbo seguido de objeto de O3 sin atribuir intenciones ni proponer mejoras.",
-    "05": "Especialista. Deriva CATWOE. O (Owners, dueños) identifica a quien puede detener la transformación. W debe citar literalmente O2 y justificar su interpretación. Separa beneficiarios y víctimas, estado inicial y salida problemática.",
-    "06": GRAPH_RULES
-    + " Exactamente 9 nodos en orden. Procesos 1 a 7, el primero recibe insumos. Central 8 tiene entrada y salida propias y expresa literalmente verbo y objeto de O3. Control 9 dice qué mide y qué omite. Vincula control con arista control y cierra un ciclo de refuerzo entre procesos. Cada nodo cita evidencia de O2 a O5, al menos uno O2.",
+    "02": "Analista. En una sola oración breve expresa la creencia que da sentido al punto de vista y cita identificadores de turnos T1, T2 o T3 realmente utilizados.",
+    "03": "Según la entrevista, ¿qué hace este actor con las alertas de SentinelNutri en Huancavelica? Nombra la actividad concreta que participa en el problema. Verbo en infinitivo, objeto directo con artículo (máximo ocho palabras) y contexto de la actividad en una frase breve. Evita describir la tarea del analista. La API une verbo, objeto y contexto para enunciar el sistema.",
+    "04": "Con los datos de la entrevista y O3, caracteriza la transformación actual de las alertas: responsables, afectados, motivo y condiciones. Usa frases nominales breves. Indica la consecuencia problemática en una oración. La API conserva literalmente la actividad de O3 en la definición. No atribuyas intenciones ni propongas mejoras.",
+    "05": "Especialista. Deriva CATWOE con una frase breve por campo. O (Owners, dueños) identifica a quien puede detener la transformación. W_justificacion_de_O2 explica cómo la creencia del actor en O2 da sentido a la transformación. Separa beneficiarios y víctimas, estado inicial y salida problemática.",
+    "06": "Reconstruye el problema actual de O4. Describe siete procesos N1 a N7 con verbo y objeto breve. N1 obtiene el insumo. N3 refleja la creencia O2. Indica para cada proceso su fuente y qué actividad alimenta. En razon justifica la actividad y el vínculo en diez palabras. La API usa la actividad de O3 como central N8. Indica su entrada y salida, qué proceso refuerza y por qué se repite el problema. Para el control N9 indica qué se mide y qué se omite en tres palabras por campo, a qué nodo controla, fuente y motivo. Sin soluciones ni hechos inventados.",
     "07": GRAPH_RULES
-    + " Integra las diez definiciones y sus procesos. No fusiones posiciones contrarias. Cita actividades como STK-01/N1 según las claves proporcionadas, cubre los diez actores. Justifica equivalencias, aportes exclusivos y adiciones.",
+    + " Integra las diez definiciones y sus procesos. No fusiones posiciones contrarias. Cita actividades como STK-01/N1 según las claves proporcionadas, cubre los diez actores. En aportes vincula cada origen con un destino que exista en tu lista, P1, P2, etc. o C. Justifica equivalencias, aportes exclusivos y adiciones.",
     "base": "Redacta definición básica integrada preconfirmada y su CATWOE a partir del tentativo.",
     "analista": GRAPH_RULES
     + " Reconstruye independientemente desde la definición con la perspectiva indicada. Usa fuentes ['base'].",
@@ -221,17 +230,33 @@ def allowed_sources(kind, ctx):
 
 def generation_schema(kind, ctx):
     """Acotar la generación local sin cambiar el formato de los productos guardados."""
+    if kind == "06":
+        return IndividualDraft.model_json_schema()
+    if kind in INTEGRATED:
+        return integrated_draft(kind, ctx, allowed_sources(kind, ctx)).model_json_schema()
     schema = CONTRACTS[kind].model_json_schema()
     fields = schema["properties"]
+    if kind == "voto":
+        fields["elemento"] = {"type": "string", "enum": [p["id"] for p in ctx["modelo"]["nodes"]]}
     if kind == "01":
-        fields["respuesta"]["maxLength"] = 450
-        fields["sintesis"]["maxLength"] = 150
         fields["faltantes"]["maxItems"] = 6
-        fields["repregunta"]["maxLength"] = 160
     if kind == "02":
-        fields["creencia"]["maxLength"] = 200
         fields["turnos"]["items"] = {"enum": list(ctx["turnos"])}
         fields["turnos"]["maxItems"] = len(ctx["turnos"])
+    if kind in ("03", "04", "05"):
+        # El agente propone los componentes semánticos una vez. La formulación
+        # de O3 y O4 comparte exactamente la misma actividad, sin pedirle copiarla.
+        old, new = {
+            "03": ("sistema", "contexto"),
+            "04": ("definicion", "consecuencia"),
+            "05": ("W", "W_justificacion_de_O2"),
+        }[kind]
+        fields.pop(old)
+        fields[new] = {"type": "string", "minLength": 2}
+        schema["required"] = list(schema["properties"])
+    if kind == "03":
+        fields["verbo"] = {"type": "string", "enum": VERBS}
+        fields["objeto"]["maxLength"] = 74
     return schema
 
 
@@ -243,7 +268,16 @@ def request(job, data, model, repair=None):
     if repair:
         ctx["correccion"] = repair
     # Límite de seguridad frente a bucles de generación (p. ej. repetir un tema).
-    limit = {"00": 1000, "01": 420, "02": 200, "03": 220, "04": 440, "05": 480, "voto": 320}
+    limit = {
+        "00": 1000,
+        "01": 420,
+        "02": 200,
+        "03": 220,
+        "04": 440,
+        "05": 480,
+        "06": 1300,
+        "voto": 320,
+    }
     return {
         "model": model,
         "stream": False,
@@ -258,8 +292,36 @@ def request(job, data, model, repair=None):
 
 def validate(job, data, content, evaluation):
     k = job["kind"]
-    obj = CONTRACTS[k].model_validate(content).model_dump()
     ctx = context(job, data)
+    if k in INTEGRATED and "nodes" not in content:
+        content = integrated_graph(content, k, ctx, allowed_sources(k, ctx))
+    if k == "06" and "nodes" not in content:
+        content = individual_graph(content, ctx["O3"])
+    if k == "03" and "contexto" in content and "sistema" not in content:
+        content = content.copy()
+        scope = content.pop("contexto")
+        check(isinstance(scope, str) and len(scope.strip()) >= 2, "contexto: falta evidencia")
+        content["sistema"] = (
+            f"Sistema para {content.get('verbo', '')} {content.get('objeto', '')} ({scope.strip().rstrip('.')})."
+        )
+    if k == "04" and "consecuencia" in content and "definicion" not in content:
+        content = content.copy()
+        effect = content.pop("consecuencia")
+        check(isinstance(effect, str) and len(effect.strip()) >= 2, "consecuencia: falta evidencia")
+        content["definicion"] = (
+            f"Sistema para {ctx['O3']['verbo']} {ctx['O3']['objeto']}. "
+            f"Responsables: {content.get('responsables', '')}. Afectados: {content.get('afectados', '')}. "
+            f"Motivo: {content.get('motivo', '')}. Condiciones: {content.get('condiciones', '')}. {effect}"
+        )
+    if k == "05" and "W_justificacion_de_O2" in content and "W" not in content:
+        content = content.copy()
+        interpretation = content.pop("W_justificacion_de_O2")
+        check(
+            isinstance(interpretation, str) and len(interpretation.strip()) >= 2,
+            "W: justificar la interpretación de O2",
+        )
+        content["W"] = f"O2 · {interpretation}"
+    obj = CONTRACTS[k].model_validate(content).model_dump()
     if k == "00":
         check(
             {s["candidato"] for s in obj["elegidos"] + obj["descartes"]} == set(SOURCES),
@@ -267,16 +329,22 @@ def validate(job, data, content, evaluation):
         )
         check("?" in obj["pregunta"], "pregunta: formular interrogante")
     if k == "01":
-        check(
-            not obj["faltantes"] or job["number"] == 3 or obj["repregunta"].strip(),
-            "repregunta: precisar el vacío",
-        )
+        obj["faltantes"] = list(dict.fromkeys(obj["faltantes"]))
+        if not obj["faltantes"] or job["number"] == 3:
+            obj["repregunta"] = ""
+        elif not obj["repregunta"].rstrip().endswith("?"):
+            # El entrevistador puede suplir la pregunta, nunca la evidencia del actor.
+            obj["repregunta"] = " ".join(FOLLOW_UP[t] for t in obj["faltantes"])
         obj["pregunta"] = ctx["pregunta"]
     if k == "02":
         check(set(obj["turnos"]) <= ctx["turnos"].keys(), "turnos: referencia ajena o inexistente")
     if k in ("03", "04", "06"):
         s = obj if k == "03" else ctx["O3"]
         central = s["verbo"] + " " + s["objeto"]
+        check(
+            "sistema relevante" not in central.casefold(),
+            "objeto: especificar la actividad del actor",
+        )
         check(
             infinitive(s["verbo"]) and len(central) <= 90, "verbo: usar infinitivo y objeto breve"
         )

@@ -238,8 +238,6 @@ class Store:
                 data = index(records(c, s["id"]))
                 s.update(lease=str(uuid4()), until=now + 900)
                 write_event(c, s, "claimed")
-                evaluation = Evaluation.model_json_schema()
-                evaluation["properties"]["motivo"]["maxLength"] = 160
                 return {
                     "run_id": s["id"],
                     "key": s["key"],
@@ -247,7 +245,7 @@ class Store:
                     "agent": s["agent"],
                     "kind": s["kind"],
                     "body": request(s, data, s["model"], s.get("repair")),
-                    "evaluation": evaluation,
+                    "evaluation": Evaluation.model_json_schema(),
                 }
             return {}
 

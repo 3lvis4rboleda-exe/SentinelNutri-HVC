@@ -50,6 +50,16 @@ Para actualizar un entorno anterior, desplegar primero la nueva API y sincroniza
 
 Para revertir, detener el supervisor, conservar los datos y restaurar la imagen anterior y las variables originales del servicio api_engine. Retirar el enlace del tablero. No borrar volúmenes ni el esquema.
 
+## Qué se pide a llama3.2
+
+En la entrevista, si el modelo señala un tema pendiente y omite la pregunta, la API formula una pregunta para ese tema. La respuesta sigue a cargo del actor. Al cerrar el tercer turno, los temas pendientes quedan en `gaps`. Conviene revisarlos antes de interpretar los productos siguientes.
+
+El agente elige el verbo y el objeto de O3 una vez. La API conserva esa actividad al componer O4 y el nodo central de O6. El campo W de CATWOE reúne la referencia a O2 y la justificación del agente. Revisar la calidad de los textos además de su validez estructural.
+
+Para reducir errores de copia en los grafos, el agente entrega un borrador breve. En O6 cada proceso elige una actividad posterior a la que alimenta, N3 se fundamenta en O2, N8 refuerza un proceso anterior y N9 identifica qué mide y qué omite. El agente elige los destinos y justifica los vínculos. En los modelos integrados genera entre tres y ocho procesos que alimentan al siguiente o a la central. En O7 asigna un aporte de cada actor a una actividad integrada. Las comparaciones y las revisiones exigen una decisión por referencia.
+
+La API expande el borrador a nodos, aristas, entradas y salidas. Tanto los borradores expandidos como los grafos completos pasan los mismos controles de estructura, fuentes, dependencias y evaluación. Las etiquetas de origen identifican el material disponible para contrastar cada afirmación. La revisión académica del contenido sigue siendo necesaria.
+
 ## Verificación
 
 - `pytest -q` usa Node para ejecutar los analizadores JavaScript del JSON exportado y comprueba la entrega de errores de producto y evaluación a FastAPI. E01–E09, E11, E15 y las transiciones de E16 se cubren con datos controlados. E10 simula vencimiento de reserva, reinicio y error de inferencia. Se comprueban PNG, SVG, PDF y XLSX.
