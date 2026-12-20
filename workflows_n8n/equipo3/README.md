@@ -4,24 +4,23 @@ Esta carpeta guarda los flujos n8n del módulo complementario a SentinelNutri-HV
 
 | | n8n del Equipo 3 (desarrollo) | n8n en vivo |
 | :--- | :--- | :--- |
-| Dirección | `http://<IP_LAN_EQUIPO_2>:5679` | `http://<IP_LAN_EQUIPO_2>:5678` |
+| Dirección | Enlace `https://….trycloudflare.com` que muestra el script | `http://<IP_LAN_EQUIPO_2>:5678` |
 | Base de datos de la API | SQLite de pruebas | PostgreSQL |
 | Telegram | Bot y chat de prueba | Canales reales S5, S3 y técnico |
 
 ## Puesta en marcha
 
-**En el Equipo 2**, una sola vez y con el stack de Sentinel ya construido:
+**En el Equipo 2**, con el stack de Sentinel ya construido:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File deploy\scripts_equipo2\05_iniciar_n8n_equipo3.ps1
 ```
 
-El script muestra la dirección para el Equipo 3. Después, el entorno arranca solo junto con Docker.
+La primera vez, el script pide crear la cuenta en `http://localhost:5679`. Al repetirlo, abre un túnel HTTPS y muestra el enlace. Sin cuenta creada no publica nada. Después, el entorno arranca solo junto con Docker.
 
-**En el Equipo 3**, conectado a la misma red:
+**En el Equipo 3**, desde cualquier red: abrir el enlace e iniciar sesión con esa cuenta.
 
-1. Abrir la dirección en el navegador.
-2. Crear la cuenta de n8n. Hacerlo pronto: la primera persona que entra queda como propietaria.
+El enlace es público y solo lo protege la contraseña. No publicarlo en Git ni compartirlo fuera del equipo. Cambia si se reinicia el túnel.
 
 ## Conectar el módulo con Sentinel
 
@@ -50,13 +49,13 @@ No usar `n8n import:workflow` ni `n8n export:workflow` en este entorno: con n8n 
 ## Reglas
 
 - **No usar el bot ni los chats reales.** El chat de prueba va en `TELEGRAM_CHAT_ID_PRUEBAS`, en `config\.env.equipo3` del Equipo 2.
-- **Las aprobaciones por Telegram no se pueden probar desde el celular:** este n8n no tiene túnel HTTPS. Esa parte se prueba en el n8n en vivo.
+- **Las aprobaciones por Telegram necesitan el túnel activo:** los botones apuntan a su enlace.
 - **Las reglas fijas también rigen para el módulo:** nada se publica en S3 sin aprobación humana y ningún dato personal llega al LLM (Ley N.º 29733).
 
 ## Problemas frecuentes
 
 | Síntoma | Solución |
 | :--- | :--- |
-| La página no abre desde el Equipo 3 | Comprobar que el Equipo 2 esté encendido, que ambos estén en la misma red y que el firewall del Equipo 2 permita el puerto 5679 |
-| Cambió la IP del Equipo 2 | Repetir el script: muestra la dirección nueva y actualiza los webhooks |
+| El enlace no abre | Comprobar que el Equipo 2 esté encendido y repetir el script: muestra el enlace vigente y actualiza los webhooks |
+| Cerrar el acceso por internet | En el Equipo 2: `docker rm -f sentinelnutri_eq3_tunnel` |
 | Detener el entorno sin perder datos | En el Equipo 2: `docker compose -p sentinelnutri-eq3 stop` |

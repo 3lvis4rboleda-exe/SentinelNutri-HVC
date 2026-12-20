@@ -51,7 +51,8 @@ services:
       TELEGRAM_CHAT_ID_S3_APROBACION: ${TELEGRAM_CHAT_ID_PRUEBAS:-}
       TELEGRAM_CHAT_ID_S5_CONSEJO_REGIONAL: ${TELEGRAM_CHAT_ID_PRUEBAS:-}
       TELEGRAM_CHAT_ID_ADMIN_TECH: ${TELEGRAM_CHAT_ID_PRUEBAS:-}
-      WEBHOOK_URL: http://${EQ3_LAN_IP:-localhost}:${EQ3_N8N_PORT:-5679}/
+      WEBHOOK_URL: ${EQ3_PUBLIC_URL:-http://localhost:5679/}
+      N8N_PROXY_HOPS: "1"
       GENERIC_TIMEZONE: America/Lima
       TZ: America/Lima
     ports:
@@ -66,6 +67,15 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
+
+  # Enlace HTTPS público para entrar desde otra red. Solo arranca con el perfil `publico`,
+  # que activa 05_iniciar_n8n_equipo3.ps1 cuando n8n ya tiene propietario.
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: sentinelnutri_eq3_tunnel
+    profiles: ["publico"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://n8n:5678
 
 volumes:
   api_data:

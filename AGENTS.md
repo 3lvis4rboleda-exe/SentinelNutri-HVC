@@ -60,7 +60,7 @@ Este archivo es leído automáticamente por Antigravity en cada sesión y turno 
 
 3. **Equipo 3 — Desarrollo n8n del Módulo Complementario (Hostname: `USER`):**
    - **Hardware/SO:** Acer Aspire A315-59 · Intel Core i7-1255U · 16 GB RAM · SSD 477 GB · Intel Iris Xe · Windows 11.
-   - **Rol:** Desarrollar flujos `n8n` complementarios a Sentinel desde el navegador. **No tiene Docker:** su `n8n` corre en el Docker del Equipo 2, en `http://<IP_LAN_EQUIPO_2>:5679` (`deploy/docker-compose.equipo3.yml`, proyecto `sentinelnutri-eq3`: `n8n` `2.47.3` + `api_engine` de pruebas con SQLite en `127.0.0.1:8001`), con datos y credenciales separados del stack en vivo.
+   - **Rol:** Desarrollar flujos `n8n` complementarios a Sentinel desde el navegador. **No tiene Docker:** su `n8n` corre en el Docker del Equipo 2, en `:5679`, y entra desde otra red por un túnel `trycloudflare.com` (`sentinelnutri_eq3_tunnel`, enlace temporal que muestra el script) (`deploy/docker-compose.equipo3.yml`, proyecto `sentinelnutri-eq3`: `n8n` `2.47.3` + `api_engine` de pruebas con SQLite en `127.0.0.1:8001`), con datos y credenciales separados del stack en vivo.
    - **Archivos:** `config/.env.equipo3.example`, `deploy/scripts_equipo2/05_iniciar_n8n_equipo3.ps1` y `workflows_n8n/equipo3/` (guía en su `README.md`; flujos numerados desde `10_`).
 
 ---

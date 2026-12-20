@@ -18,7 +18,8 @@
 
 ### Pendientes del `[EQUIPO 3]`
 - [x] Detección automática, configuración, Docker Compose, script de inicio y guía (`workflows_n8n/equipo3/README.md`), creados desde el Equipo 2.
-- [ ] Entrar desde el Equipo 3 a `http://<IP_LAN_EQUIPO_2>:5679` y crear la cuenta de n8n.
+- [x] Crear la cuenta de n8n y abrir el túnel HTTPS (los equipos están en redes distintas).
+- [ ] Confirmar el acceso desde el Equipo 3.
 - [ ] Definir el alcance del módulo complementario y crear su primer flujo (`10_*.json`).
 
 ---
