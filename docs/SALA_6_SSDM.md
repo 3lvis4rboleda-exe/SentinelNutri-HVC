@@ -60,9 +60,12 @@ Para reducir errores de copia en los grafos, el agente entrega un borrador breve
 
 La API expande el borrador a nodos, aristas, entradas y salidas. Tanto los borradores expandidos como los grafos completos pasan los mismos controles de estructura, fuentes, dependencias y evaluación. Las etiquetas de origen identifican el material disponible para contrastar cada afirmación. La revisión académica del contenido sigue siendo necesaria.
 
+En O9, cada actor recibe el grafo y su propia entrevista. Desde la segunda ronda recibe también su voto previo y la respuesta a su objeción, si la hubo. «No valida» y «Valida con cambios» exigen observación y propuesta. La API rechaza una conciliación que acepta total o parcialmente una objeción y devuelve idénticos nodos, aristas, entradas y salidas. Este control detecta una copia del grafo. Queda por revisar si cada modificación resuelve el problema señalado.
+
 ## Verificación
 
 - `pytest -q` usa Node para ejecutar los analizadores JavaScript del JSON exportado y comprueba la entrega de errores de producto y evaluación a FastAPI. E01–E09, E11, E15 y las transiciones de E16 se cubren con datos controlados. E10 simula vencimiento de reserva, reinicio y error de inferencia. Se comprueban PNG, SVG, PDF y XLSX.
 - `node sala6/check.mjs` con el demostrador activo usa Edge, Playwright y axe. Comprueba Inicio y 00–09 y el ancho a 320, 650 y 1300 píxeles. E12 queda parcial hasta probar NVDA, foco, ampliación y teclado manualmente.
 - E13 incluye regresión de reglas, herramientas y estructura de los tres flujos. No se ejecutaron alertas reales ni los seis casos en producción.
 - Una prueba temporal de n8n con un actor ficticio obtuvo JSON de llama3.2. La ejecución completa con los once flujos, PostgreSQL, Docker, interrupciones reales y mediciones de CPU, RAM y VRAM de E14 queda pendiente en Equipo 2. La prioridad entre dos instalaciones distintas no se coordina automáticamente.
+- En el ensayo del PR #1 se usaron FastAPI y SQLite locales, el JavaScript del supervisor y llama3.2 del Equipo 2 por un flujo temporal de n8n. Se alcanzó O9 con 63 productos en dos rondas. Nueve entrevistas conservaron vacíos y nueve grafos individuales contenían etiquetas repetidas. La conciliación aceptó una objeción sin modificar el grafo. El control añadido después rechazó esa misma respuesta al reproducirla en local. Repetir con la versión final antes de presentar el resultado.

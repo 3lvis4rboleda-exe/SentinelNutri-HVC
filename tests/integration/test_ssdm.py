@@ -272,6 +272,9 @@ def test_graph_repair_and_isolation(store):
         if j["key"] == "02:STK-02:1":
             assert "STK-01" not in j["body"]["prompt"]
         store.result(message(j))
+    ctx = json.loads(j["body"]["prompt"])
+    assert ctx["perfil"]["actor"] == "STK-01"
+    assert set(ctx) == {"perfil", "O2", "O3", "O4", "O5", "fuentes_permitidas"}
     for attempt in range(3):
         m = message(j)
         if attempt == 0:
@@ -345,9 +348,28 @@ def test_compact_graphs_keep_sources_and_require_real_decisions(store):
                 answer.content = {**draft, "decisiones": {}}
                 assert "decisiones.STK-10" in store.result(answer)["detail"]
                 answer.lease = store.claim()["lease"]
+                answer.content = draft
+                assert "sin cambios en el grafo" in store.result(answer)["detail"]
+                answer.lease = store.claim()["lease"]
+                draft["procesos"][0]["objeto"] = "alertas sin confirmación comunitaria"
             answer.content = draft
         if k == "voto":
-            assert "C" in job["body"]["format"]["properties"]["elemento"]["enum"]
+            valid, objection = job["body"]["format"]["anyOf"]
+            assert valid["properties"]["veredicto"]["const"] == "Valida"
+            assert objection["properties"]["veredicto"]["enum"] == [
+                "Valida con cambios",
+                "No valida",
+            ]
+            for field in ("observacion", "propuesta"):
+                assert valid["properties"][field]["const"] == ""
+                assert objection["properties"][field]["minLength"] > 0
+            assert "C" in objection["properties"]["elemento"]["enum"]
+            assert "decisiones" not in ctx["modelo"]
+            if "anterior" in ctx:
+                if ctx["perfil"]["actor"] == "STK-10":
+                    assert ctx["respuesta"]["referencia"] == "STK-10"
+                else:
+                    assert ctx["respuesta"] is None
             answer.content["elemento"] = "C"
         assert "detail" not in store.result(answer)
     state, items = store.read(run["id"], "a", True)

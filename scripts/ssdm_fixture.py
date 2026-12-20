@@ -208,6 +208,12 @@ def reply(job, scenario="consenso"):
             for x in ctx.get("referencias", ctx.get("observaciones"))
         ]
         if k == "revision":
+            if n > 1:
+                for decision in g["decisiones"]:
+                    decision.update(
+                        decision="rechazar",
+                        razon="La versión ya indica que falta confirmar la recepción comunitaria.",
+                    )
             for node in g["nodes"]:
                 node["fuentes"] = ctx["modelo"]["nodes"][int(node["id"][1:]) - 1]["fuentes"]
     return g

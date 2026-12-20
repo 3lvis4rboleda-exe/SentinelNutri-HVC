@@ -2,6 +2,7 @@
 
 import json
 from collections import defaultdict
+from copy import deepcopy
 
 from .contracts import ACTORS, CONTRACTS, LENSES, Evaluation, check, check_graph, infinitive
 from .graphs import VERBS, IndividualDraft, individual_graph, integrated_draft, integrated_graph
@@ -48,7 +49,17 @@ TASKS = {
     "03": "Según la entrevista, ¿qué hace este actor con las alertas de SentinelNutri en Huancavelica? Nombra la actividad concreta que participa en el problema. Verbo en infinitivo, objeto directo con artículo (máximo ocho palabras) y contexto de la actividad en una frase breve. Evita describir la tarea del analista. La API une verbo, objeto y contexto para enunciar el sistema.",
     "04": "Con los datos de la entrevista y O3, caracteriza la transformación actual de las alertas: responsables, afectados, motivo y condiciones. Usa frases nominales breves. Indica la consecuencia problemática en una oración. La API conserva literalmente la actividad de O3 en la definición. No atribuyas intenciones ni propongas mejoras.",
     "05": "Especialista. Deriva CATWOE con una frase breve por campo. O (Owners, dueños) identifica a quien puede detener la transformación. W_justificacion_de_O2 explica cómo la creencia del actor en O2 da sentido a la transformación. Separa beneficiarios y víctimas, estado inicial y salida problemática.",
-    "06": "Reconstruye el problema actual de O4. Describe siete procesos N1 a N7 con verbo y objeto breve. N1 obtiene el insumo. N3 refleja la creencia O2. Indica para cada proceso su fuente y qué actividad alimenta. En razon justifica la actividad y el vínculo en diez palabras. La API usa la actividad de O3 como central N8. Indica su entrada y salida, qué proceso refuerza y por qué se repite el problema. Para el control N9 indica qué se mide y qué se omite en tres palabras por campo, a qué nodo controla, fuente y motivo. Sin soluciones ni hechos inventados.",
+    "06": (
+        "Modela cómo tramita hoy las alertas el actor de O4. Describe siete acciones distintas "
+        "N1 a N7, con verbo y objeto concreto de su trabajo. Nombra el documento, alerta, dato, "
+        "institución o colectivo específico en cada objeto. N1 identifica qué recibe. "
+        "En N3 muestra cómo actúa el actor debido a su creencia O2. Evita objetos genéricos "
+        "como insumo, creencia, proceso o solución. Para cada acción elige la fuente, indica "
+        "a qué actividad alimenta y explica el vínculo en diez palabras. N8 es la actividad de O3. "
+        "Indica su entrada y salida, qué proceso refuerza y cómo se perpetúa la barrera. "
+        "Para N9 escribe qué se mide y qué se omite (dos palabras por campo), qué nodo controla, "
+        "fuente y motivo. Evita proponer mejoras o inventar hechos."
+    ),
     "07": GRAPH_RULES
     + " Integra las diez definiciones y sus procesos. No fusiones posiciones contrarias. Cita actividades como STK-01/N1 según las claves proporcionadas, cubre los diez actores. En aportes vincula cada origen con un destino que exista en tu lista, P1, P2, etc. o C. Justifica equivalencias, aportes exclusivos y adiciones.",
     "base": "Redacta definición básica integrada preconfirmada y su CATWOE a partir del tentativo.",
@@ -58,9 +69,14 @@ TASKS = {
     + " Construye modelo independiente a partir de las cuatro propuestas. Prioriza coincidencias de dos o más. Decide aceptar, fusionar o descartar cada referencia, incluso minoritaria, por coherencia con la definición.",
     "08": GRAPH_RULES
     + " Compara tentativo e independiente y concilia en el confirmado. Cada actividad procedente del tentativo cita O7/id según las claves de actividades. Conserva al menos una referencia al tentativo. Decide aceptar, fusionar o descartar cada referencia justificándolo según la definición.",
-    "voto": "Actor original. Revisa el modelo desde tu propia entrevista. Indica un elemento por id. Ante discrepancias incluye observación y cambio propuesto. Si validas sin reservas deja observacion y propuesta vacías.",
+    "voto": (
+        "Eres el actor de la entrevista. Compara tu experiencia con el modelo. Elige un "
+        "elemento por id y justifica tu veredicto. Si discrepas, en observacion explica qué "
+        "no representa tu perspectiva y en propuesta escribe el cambio concreto al elemento. "
+        "Si validas sin reservas deja observacion y propuesta vacías."
+    ),
     "revision": GRAPH_RULES
-    + " Concilia y devuelve candidato completo. Decide aceptar, aceptar parcialmente o rechazar cada observación usando su código STK como referencia. Justifica y conserva los orígenes.",
+    + " Concilia y devuelve candidato completo. Decide aceptar, aceptar parcialmente o rechazar cada observación usando su código STK como referencia. Si aceptas total o parcialmente, incorpora el cambio al grafo. Justifica y conserva los orígenes.",
 }
 AGENTS = {
     "00": 1,
@@ -162,8 +178,12 @@ def context(job, data):
     if k == "analista":
         return {"definicion": data["base::1"]["definicion"], "perspectiva": LENSES[n - 1]}
     if a:
+        profile = next(p for p in profiles(data) if p["actor"] == a)
+        if k == "06":
+            # El grafo solo puede citar O2–O5 del actor, que ya referencian la entrevista.
+            return {"perfil": profile, **{f"O{i}": data[f"0{i}:{a}:1"] for i in range(2, 6)}}
         memory = {
-            "perfil": next(p for p in profiles(data) if p["actor"] == a),
+            "perfil": profile,
             "turnos": {f"T{i}": data[f"01:{a}:{i}"] for i in range(1, 4) if f"01:{a}:{i}" in data},
         }
         if k == "01":
@@ -171,9 +191,15 @@ def context(job, data):
                 data["00::1"]["pregunta"] if n == 1 else data[f"01:{a}:{n - 1}"]["repregunta"]
             )
         elif k == "voto":
-            memory["modelo"] = candidate(data, n)
+            model = candidate(data, n)
+            memory["modelo"] = {
+                key: model[key] for key in ("descripcion", "nodes", "edges", "inputs", "outputs")
+            }
             if n > 1:
                 memory["anterior"] = data[f"voto:{a}:{n - 1}"]
+                memory["respuesta"] = next(
+                    (d for d in model["decisiones"] if d["referencia"] == a), None
+                )
         else:
             memory.update({f"O{i}": data[f"0{i}:{a}:1"] for i in range(2, int(k))})
         return memory
@@ -238,6 +264,14 @@ def generation_schema(kind, ctx):
     fields = schema["properties"]
     if kind == "voto":
         fields["elemento"] = {"type": "string", "enum": [p["id"] for p in ctx["modelo"]["nodes"]]}
+        # El actor sigue eligiendo el veredicto. La forma de la respuesta depende de él.
+        objection = deepcopy(schema)
+        fields["veredicto"] = {"type": "string", "const": "Valida"}
+        objection["properties"]["veredicto"]["enum"] = ["Valida con cambios", "No valida"]
+        for field in ("observacion", "propuesta"):
+            fields[field] = {"type": "string", "const": ""}
+            objection["properties"][field]["minLength"] = 2
+        return {"anyOf": [schema, objection]}
     if kind == "01":
         fields["faltantes"]["maxItems"] = 6
     if kind == "02":
@@ -375,6 +409,9 @@ def validate(job, data, content, evaluation):
             }
             if ctx["modelo"]["edges"] != obj["edges"]:
                 obj["cambios"]["dependencias"] = "Se modificaron relaciones entre actividades."
+            for field, label in (("inputs", "entradas"), ("outputs", "salidas")):
+                if ctx["modelo"][field] != obj[field]:
+                    obj["cambios"][label] = f"Se modificaron las {label} del modelo."
     if "decisiones" in obj:
         refs = ctx.get("referencias", ctx.get("observaciones"))
         valid = (
@@ -388,7 +425,12 @@ def validate(job, data, content, evaluation):
             and all(d["decision"] in valid for d in obj["decisiones"]),
             "decisiones: resolver cada referencia una vez",
         )
-        if k != "revision":
+        if k == "revision":
+            check(
+                obj["cambios"] or all(d["decision"] == "rechazar" for d in obj["decisiones"]),
+                "decisiones: se aceptó una observación sin cambios en el grafo",
+            )
+        else:
             obj["matriz"] = refs
     if k == "voto":
         check(

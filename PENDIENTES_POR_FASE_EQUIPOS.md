@@ -174,6 +174,8 @@
 
 - [x] Corregir el bloqueo del tercer turno, la entrega de JSON inválido al supervisor y el arranque de MSV con configuración SSDM incorrecta.
 - [x] Probar con datos controlados los formatos breves, las referencias entre productos y el rechazo de revisiones sin respuesta a todas las observaciones.
+- [x] Ejecutar la simulación hasta 09 con llama3.2 del Equipo 2 y FastAPI local. Eliminar el flujo y la credencial temporales y comprobar el 404 del webhook.
+- [ ] Equipo 2 · Repetir con el control de conciliación sin cambios. Revisar los vacíos de entrevista, las etiquetas duplicadas de O6 y la correspondencia entre cada propuesta aceptada y el cambio aplicado.
 - [ ] Equipo 2 · Tras desplegar la API compatible, sincronizar SSDM-00 con su exportación revisada y conservar los identificadores y credenciales del entorno.
 
 [Guía de uso, pruebas y despliegue](docs/SALA_6_SSDM.md) · React en sala6/, FastAPI en src/sentinelnutri/ssdm/, migración V4 y once flujos de desarrollo en workflows_n8n/equipo3/.
