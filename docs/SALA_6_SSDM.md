@@ -66,6 +66,8 @@ En O9, cada actor recibe el grafo y su propia entrevista. Desde la segunda ronda
 
 La API comprueba por separado cada aceptación total o parcial. Exige modificar la actividad indicada en el voto, una arista que entre o salga de ella, o sus entradas o salidas. Si STK-02 objeta P1, cambiar solo P5 deja la objeción pendiente y la API devuelve el actor y el elemento que requieren corrección. Reordenar el grafo o cambiar solo las fuentes o justificaciones resulta insuficiente.
 
+En la conciliación el agente entrega solo las decisiones y la nueva versión de cada actividad objetada. La API la aplica y conserva el resto del candidato. Si se rechazan todas las observaciones sobre una actividad, queda como estaba. El primer intento usa temperatura 0,15 y los reintentos 0,6.
+
 El filtro de erratas compara palabras sin distinguir mayúsculas, tildes o puntuación. Considera posibles erratas las palabras alfabéticas de al menos cuatro letras con similitud de 0,8 o más según `SequenceMatcher`. Es una aproximación. Queda por comprobar si el cambio resuelve el problema señalado.
 
 La comparación empareja actividades por tipo y texto antes de revisar sus conexiones, entradas y salidas. Si se elimina P2 y la antigua P6 pasa a ser P5 con la misma actividad y las mismas conexiones, la objeción sobre P6 sigue pendiente. En caso de etiquetas repetidas se da preferencia al mismo identificador para desempatar.

@@ -385,11 +385,11 @@ def test_revision_guidance_and_retry_temperature(revision_p1):
     data, _, _ = revision_p1
     job = {"kind": "revision", "actor": "", "number": 1}
     targets = {
-        "STK-02": ("C", "central", "Coordinar alertas", "Incluir la coordinación distrital"),
-        "STK-03": ("P2", "procesos[1]", "Revisar datos", "Contrastar dos fuentes"),
-        "STK-04": ("C", "central", "Coordinar alertas", "Precisar quién recibe la alerta"),
+        "STK-02": ("C", "Coordinar alertas", "Incluir la coordinación distrital"),
+        "STK-03": ("P2", "Revisar datos", "Contrastar dos fuentes"),
+        "STK-04": ("C", "Coordinar alertas", "Precisar quién recibe la alerta"),
     }
-    for actor, (element, _, _, proposal) in targets.items():
+    for actor, (element, _, proposal) in targets.items():
         data[f"voto:{actor}:1"] = {
             "veredicto": "No valida" if actor == "STK-02" else "Valida con cambios",
             "elemento": element,
@@ -402,9 +402,9 @@ def test_revision_guidance_and_retry_temperature(revision_p1):
     for body in (initial, retry):
         objections = json.loads(body["prompt"])["observaciones"]
         assert objections.keys() == targets.keys()
-        for actor, (element, field, text, proposal) in targets.items():
+        for actor, (element, text, proposal) in targets.items():
             assert objections[actor]["elemento"] == element
-            assert objections[actor]["campo_borrador"] == field
+            assert element in initial["format"]["$defs"]["Actividades"]["required"]
             assert objections[actor]["actividad_actual"] == text
             assert objections[actor]["propuesta"] == proposal
     assert data == original
@@ -414,6 +414,35 @@ def test_revision_guidance_and_retry_temperature(revision_p1):
     assert retry["options"] == {**initial["options"], "temperature": 0.6}
     other = request({**job, "kind": "00"}, {}, "llama3.2", repair)
     assert other["options"]["temperature"] == 0.15
+
+
+def test_revision_brief_keeps_rest_of_graph(revision_p1):
+    data, _, _ = revision_p1
+    data["voto:STK-03:1"] = {"veredicto": "No valida", "elemento": "P2"}
+    job = {"kind": "revision", "actor": "", "number": 1}
+    before = data["08::1"]
+    brief = {
+        "decisiones": {
+            "STK-02": {"decision": "aceptar", "razon": "Precisar la recepción"},
+            "STK-03": {"decision": "rechazar", "razon": "La entrevista no lo respalda"},
+        },
+        "actividades": {
+            "P1": {"verbo": "derivar", "objeto": "alertas sin responsable", "razon": "Falta turno"},
+            "P2": {"verbo": "omitir", "objeto": "otro dato", "razon": "Sin respaldo"},
+        },
+    }
+    evaluation = {"acepta": True, "motivo": "Evaluación favorable"}
+    result = validate(job, data, brief, evaluation)
+    assert result["nodes"][0]["texto"] == "derivar alertas sin responsable"
+    assert result["nodes"][0]["fuentes"] == before["nodes"][0]["fuentes"]
+    assert result["nodes"][1:] == before["nodes"][1:]
+    assert result["edges"] == before["edges"]
+    assert result["cambios"].keys() == {"P1"}
+    # Aceptar y copiar la actividad actual sigue siendo inválido.
+    brief["decisiones"]["STK-03"]["decision"] = "aceptar"
+    brief["actividades"]["P2"] = {"verbo": "revisar", "objeto": "datos", "razon": "Igual"}
+    with pytest.raises(ValueError, match="STK-03.*P2"):
+        validate(job, data, brief, evaluation)
 
 
 def test_revision_removing_p2_and_renumbering_does_not_resolve_p6(revision_p1):
