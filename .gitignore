@@ -31,4 +31,7 @@ backups/
 .ruff_cache/
 .vscode/
 .idea/
+node_modules/
+config/.env.ssdm
+test-results/
 

@@ -123,3 +123,7 @@ $env:PYTHONIOENCODING="utf-8"; python scripts/casos_uso_e2e_msv.py --json e2e_re
 - **Disponibilidad:** todo el stack corre en el Equipo 2; si se apaga, los enlaces públicos dejan de responder. Plan: migrar a una VM **Oracle Cloud Always Free** (reserva automática de capacidad en curso, São Paulo) y asociar un **dominio propio en Cloudflare** al túnel nombrado `sentinelnutri-hvc-equipo2` para tener enlaces fijos.
 - **Gmail SMTP:** implementado en el código, pendiente de configurar credenciales en el Equipo 2.
 
+
+## Sala 6 SSDM y CATWOE
+
+[Guía de uso, pruebas y despliegue](docs/SALA_6_SSDM.md) · React en sala6/, FastAPI en src/sentinelnutri/ssdm/, migración V4 y once flujos de desarrollo en workflows_n8n/equipo3/.

@@ -179,6 +179,8 @@ def main() -> None:
     st.logo(str(Path(__file__).resolve().parent / "assets" / "logo_sentinelnutri.svg"), size="large")
     apply_page_style()
     nav = build_navigation()
+    if url := os.getenv("SSDM_PUBLIC_URL"):
+        st.sidebar.link_button("Sala 6 · SSDM Agéntico", url, icon=":material/account_tree:")
     render_refresh_sidebar()
     nav.run()
 

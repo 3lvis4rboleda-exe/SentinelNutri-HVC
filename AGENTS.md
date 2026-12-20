@@ -219,3 +219,20 @@ Generados automáticamente por [`src/sentinelnutri/application/export_artifacts_
   $env:PYTHONPATH="src;."; python -m sentinelnutri.cli retrain-model --actor "Responsable S4" --min-auc 0.90
   ```
 
+
+## Sala 6 SSDM y CATWOE
+
+La revisión del supervisor SSDM-00 conserva los temas sin evidencia en `gaps`, reanuda ejecuciones antiguas y registra en FastAPI los intentos con JSON inválido. El arranque de MSV tolera errores de configuración de la Sala 6. Las pruebas de integración SSDM requieren Node para validar el JavaScript exportado.
+
+Los formatos breves de Ollama se definen en `engine.py` y `graphs.py`. Mantener los contratos de productos completos, la evaluación y el control de procedencia al cambiar el formato de generación.
+
+El ensayo híbrido de la Sala 6 llegó a O9 en dos rondas. Tras la segunda revisión del PR #1, cada objeción aceptada exige cambios en la actividad señalada o en sus conexiones. El límite de generación es de 800 tokens para entrevistas y CATWOE y de 600 para votos y evaluaciones. La prueba completa con estos ajustes queda a cargo del Equipo 2.
+
+En el n8n del Equipo 3 se sincronizó SSDM-00 completo desde `10_ssdm_00.json`. Se verificaron por API los nodos **Leer producto**, **Leer evaluación**, **Confirmar**, sus conexiones, la credencial y las referencias reales a los subflujos. Los once flujos siguen inactivos.
+
+La API convierte la ruta SQLite en una URL para instalar la Sala 6. La conciliación compara las actividades, las dependencias y los puertos con los identificadores de la ronda en que se votó para evitar que una renumeración cuente como cambio.
+
+[Guía de uso, pruebas y despliegue](docs/SALA_6_SSDM.md) · React en sala6/, FastAPI en src/sentinelnutri/ssdm/, migración V4 y once flujos de desarrollo en workflows_n8n/equipo3/.
+
+- [x] Equipo 3 · Ensayo local con 63 productos, escenario pendiente con 62 e importación de once borradores inactivos.
+- [ ] Equipo 2 · Construir la API de pruebas de la rama y validar el ciclo completo con n8n y Ollama.
