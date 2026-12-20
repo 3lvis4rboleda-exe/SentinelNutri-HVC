@@ -17,7 +17,7 @@ from scripts.ssdm_fixture import advance, message
 from scripts.ssdm_workflows import OUT, build
 from sentinelnutri.ssdm.api import Result, install
 from sentinelnutri.ssdm.contracts import ACTORS, dependencies
-from sentinelnutri.ssdm.engine import context, index, profiles, validate
+from sentinelnutri.ssdm.engine import context, index, profiles, request, validate
 from sentinelnutri.ssdm.exports import export
 from sentinelnutri.ssdm.graphs import revision_changes
 from sentinelnutri.ssdm.store import Store, load, write_event
@@ -379,6 +379,41 @@ def revision_p1():
         )
 
     return data, draft, submit
+
+
+def test_revision_guidance_and_retry_temperature(revision_p1):
+    data, _, _ = revision_p1
+    job = {"kind": "revision", "actor": "", "number": 1}
+    targets = {
+        "STK-02": ("C", "central", "Coordinar alertas", "Incluir la coordinación distrital"),
+        "STK-03": ("P2", "procesos[1]", "Revisar datos", "Contrastar dos fuentes"),
+        "STK-04": ("C", "central", "Coordinar alertas", "Precisar quién recibe la alerta"),
+    }
+    for actor, (element, _, _, proposal) in targets.items():
+        data[f"voto:{actor}:1"] = {
+            "veredicto": "No valida" if actor == "STK-02" else "Valida con cambios",
+            "elemento": element,
+            "propuesta": proposal,
+        }
+    original = deepcopy(data)
+    repair = {"fallo": "decisiones.STK-02: modificar C o sus conexiones"}
+    initial = request(job, data, "llama3.2")
+    retry = request(job, data, "llama3.2", repair)
+    for body in (initial, retry):
+        objections = json.loads(body["prompt"])["observaciones"]
+        assert objections.keys() == targets.keys()
+        for actor, (element, field, text, proposal) in targets.items():
+            assert objections[actor]["elemento"] == element
+            assert objections[actor]["campo_borrador"] == field
+            assert objections[actor]["actividad_actual"] == text
+            assert objections[actor]["propuesta"] == proposal
+    assert data == original
+    assert json.loads(retry["prompt"])["correccion"]["fallo"] == repair["fallo"]
+    assert "rechazar" in retry["system"] and "razón" in retry["system"]
+    assert initial["options"]["temperature"] == 0.15
+    assert retry["options"] == {**initial["options"], "temperature": 0.6}
+    other = request({**job, "kind": "00"}, {}, "llama3.2", repair)
+    assert other["options"]["temperature"] == 0.15
 
 
 def test_revision_removing_p2_and_renumbering_does_not_resolve_p6(revision_p1):
