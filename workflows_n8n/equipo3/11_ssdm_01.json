@@ -1,0 +1,59 @@
+{
+  "name": "SSDM-01 · Investigador",
+  "nodes": [
+    {
+      "id": "a1c7c89c-2485-5f7c-afff-70d69bcb4efc",
+      "name": "Entrada aislada",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "0ee58a88-5c12-50ef-a4d6-e984649a346d",
+      "name": "Ollama · Investigador",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:11434/api/generate",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body }}",
+        "options": {
+          "timeout": 360000
+        }
+      },
+      "position": [
+        260,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Entrada aislada": {
+      "main": [
+        [
+          {
+            "node": "Ollama · Investigador",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  }
+}

@@ -219,3 +219,10 @@ Generados automáticamente por [`src/sentinelnutri/application/export_artifacts_
   $env:PYTHONPATH="src;."; python -m sentinelnutri.cli retrain-model --actor "Responsable S4" --min-auc 0.90
   ```
 
+
+## Sala 6 SSDM y CATWOE
+
+[Guía de uso, pruebas y despliegue](docs/SALA_6_SSDM.md) · React en sala6/, FastAPI en src/sentinelnutri/ssdm/, migración V4 y once flujos de desarrollo en workflows_n8n/equipo3/.
+
+- [x] Equipo 3 · Ensayo local con 63 productos, escenario pendiente con 62 e importación de once borradores inactivos.
+- [ ] Equipo 2 · Construir la API de pruebas de la rama y validar el ciclo completo con n8n y Ollama.

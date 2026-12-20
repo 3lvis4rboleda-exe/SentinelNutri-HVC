@@ -1,0 +1,59 @@
+{
+  "name": "SSDM-03 · Perspectivas",
+  "nodes": [
+    {
+      "id": "2344142e-2a7f-5df7-8470-40732ebf3100",
+      "name": "Entrada aislada",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "1e5490e3-47bc-54a4-bf1f-7d5232481f77",
+      "name": "Ollama · Perspectivas",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:11434/api/generate",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body }}",
+        "options": {
+          "timeout": 360000
+        }
+      },
+      "position": [
+        260,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Entrada aislada": {
+      "main": [
+        [
+          {
+            "node": "Ollama · Perspectivas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  }
+}

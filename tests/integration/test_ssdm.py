@@ -1,0 +1,194 @@
+"""Pruebas sin LLM, red externa, cuentas ni alertas."""
+
+import json
+from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
+
+import pytest
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
+from openpyxl import load_workbook
+
+from scripts.ssdm_fixture import advance, message
+from scripts.ssdm_workflows import OUT, build
+from sentinelnutri.ssdm.api import install
+from sentinelnutri.ssdm.contracts import ACTORS, dependencies
+from sentinelnutri.ssdm.engine import context, index, profiles
+from sentinelnutri.ssdm.exports import export
+from sentinelnutri.ssdm.store import Store
+
+
+@pytest.fixture
+def store(tmp_path):
+    return Store("sqlite:///" + str(tmp_path / "ssdm.db"), "controlado")
+
+
+def test_access_and_actions(tmp_path, monkeypatch):
+    monkeypatch.setenv("SSDM_USERS", json.dumps({"a": "uno", "b": "dos"}))
+    monkeypatch.setenv("SSDM_WORKER_KEY", "local" * 6)
+    app = FastAPI()
+    install(app, "sqlite:///" + str(tmp_path / "test.db"))
+    url = "/api/ssdm/v1/runs"
+    with TestClient(app, client=("127.0.0.1", 3333)) as client:
+        assert client.get(url).status_code == 401
+        client.auth = ("a", "uno")
+
+        def start():
+            return client.post(url, json={}, headers={"Idempotency-Key": "nueva"})
+
+        res = start()
+        assert res.status_code == 202
+        assert start().json() == res.json()
+        path = url + "/" + res.json()["id"]
+        assert client.post("/internal/ssdm/claim").status_code == 403
+        head = {"X-SSDM-Key": "local" * 6}
+        job = client.post("/internal/ssdm/claim", headers=head).json()
+        msg = message(job).model_dump()
+        assert client.post("/internal/ssdm/result", headers=head, json=msg).status_code == 200
+        assert client.post("/internal/ssdm/result", headers=head, json=msg).json() == {
+            "reused": True
+        }
+        assert len(client.get(path + "/actors").json()) == 10
+        status = client.get(path).json()
+        assert status["status"] == "waiting"
+        assert len(client.get(path + "/replay?after=1").json()) == 2
+        assert client.get(path).json() == status
+        action = {"action": "next", "revision": status["revision"]}
+        assert client.post(path + "/actions", json=action).status_code == 200
+        assert client.post(path + "/actions", json=action).status_code == 409
+        client.auth = ("b", "dos")
+        assert client.get(url).json() == []
+        for sub in (
+            "",
+            "/actors",
+            "/events",
+            "/replay",
+            "/artifacts",
+            "/reviews",
+            "/exports/pdf",
+            "/exports/svg",
+        ):
+            assert client.get(path + sub).status_code == 404
+
+
+def test_recovery(store, monkeypatch):
+    run = store.create("a", "x", "auto")
+    with ThreadPoolExecutor(4) as pool:
+        jobs = [j for j in pool.map(lambda _: store.claim(), range(4)) if j]
+    assert len(jobs) == 1
+    import time
+
+    now = time.time()
+    monkeypatch.setattr(time, "time", lambda: now + 901)
+    new = Store(str(store.db.url))
+    job = new.claim()
+    assert job["key"] == jobs[0]["key"] and job["lease"] != jobs[0]["lease"]
+    with pytest.raises(HTTPException):
+        new.result(message(jobs[0]))
+    msg = message(job)
+    msg.failed = True
+    state = new.result(msg)
+    assert state["status"] == "error"
+    new.action(run["id"], "a", "retry", state["revision"])
+    job = new.claim()
+    new.action(run["id"], "a", "pause", new.read(run["id"], "a")["revision"])
+    state = new.result(message(job))
+    assert state["status"] == "paused" and not new.claim()
+    state = new.action(run["id"], "a", "resume", state["revision"])
+    new.priority()
+    assert not new.claim()
+    assert new.action(run["id"], "a", "cancel", state["revision"])["status"] == "cancelled"
+
+
+def test_insufficient(store):
+    r = store.create("a", "1", "auto")
+    advance(store, "insuficiente")
+    s, items = store.read(r["id"], "a", True)
+    assert s["status"] == "insufficient" and len(items) == 4 and s["count"] == 0
+    assert items[1]["content"]["pregunta"] == items[0]["content"]["pregunta"]
+    assert items[2]["content"]["pregunta"] == items[1]["content"]["repregunta"]
+
+
+def test_graph_repair_and_isolation(store):
+    r = store.create("a", "2", "auto")
+    while (j := store.claim())["kind"] != "06":
+        if j["key"] == "02:STK-02:1":
+            assert "STK-01" not in j["body"]["prompt"]
+        store.result(message(j))
+    for attempt in range(3):
+        m = message(j)
+        if attempt == 0:
+            m.content["nodes"][2]["fuentes"] = ["STK-07"]
+        elif attempt == 1:
+            m.content["nodes"].pop()
+        else:
+            m.content["edges"][0]["origen"] = "desconocido"
+        assert "detail" in store.result(m)
+        j = store.claim()
+        if j and attempt == 0:
+            assert "elemento" in json.loads(j["body"]["prompt"])["correccion"]
+    assert not j and store.read(r["id"], "a")["status"] == "review"
+    assert store.events(r["id"], "a", 0, 500)[-1]["draft"]["nodes"]
+
+
+@pytest.mark.parametrize("scenario,count", [("consenso", 63), ("pendiente", 62)])
+def test_complete(store, scenario, count):
+    r = store.create("a", "3", "auto")
+    advance(store, scenario)
+    s, items = store.read(r["id"], "a", True)
+    data = index(items)
+    assert s["count"] == count and len(profiles(data)) == 10
+    assert len(data) == len(items)
+    for a in ACTORS:
+        assert all(
+            any(i["actor"] == a and i["kind"] == f"{k:02}" for i in items) for k in range(1, 7)
+        )
+        assert "O" in data[f"05:{a}:1"]
+        for ref in data[f"02:{a}:1"]["turnos"]:
+            assert f"01:{a}:{ref[1:]}" in data
+    for item in items:
+        if item["kind"] == "analista":
+            assert context(item, data).keys() == {"definicion", "perspectiva"}
+        if item["kind"] == "07":
+            for p in item["content"]["nodes"]:
+                for source in p["fuentes"]:
+                    a, node = source.split("/")
+                    assert (
+                        any(x["id"] == node for x in data[f"06:{a}:1"]["nodes"])
+                        and f"04:{a}:1" in data
+                    )
+    graphs = [i for i in items if i["kind"] in ("06", "07", "08", "09")]
+    assert len(graphs) == count - 50
+    graph = graphs[0]
+    svg, _ = export(s, items, "svg", graph["key"])
+    for e in graph["content"]["edges"]:
+        assert e["origen"] in dependencies(graph["content"], e["destino"])
+        assert e["origen"] + " → " + e["destino"] in svg
+    assert export(s, items, "png", graph["key"])[0].startswith(b"\x89PNG")
+    if scenario == "consenso":
+        assert s["status"] == "validated" and s["number"] == 2
+        assert data["09::1"] == data["revision::1"] != data["08::1"]
+        assert all(data[f"voto:{a}:2"]["veredicto"] == "Valida" for a in ACTORS)
+    else:
+        assert s["number"] == 4 and s["status"] == "pending" and "09::1" not in data
+        with pytest.raises(HTTPException):
+            export(s, items, "svg", "09::1")
+    assert export(s, items, "pdf", "")[0].startswith(b"%PDF")
+    data["05:STK-01:1"]["E"] = "=1+1"
+    book = load_workbook(BytesIO(export(s, items, "xlsx", "")[0]))
+    assert book["CATWOE"].max_row == 11 and book["CATWOE"]["I2"].data_type == "s"
+    assert store.read(r["id"], "a") == s
+
+
+def test_workflow_exports():
+    files = sorted(OUT.glob("*_ssdm_*.json"))
+    assert len(files) == 11
+    for i, p in enumerate(files):
+        flow = json.loads(p.read_text(encoding="utf8"))
+        assert flow == build(i, {j: f"SSDM{j:02}" for j in range(11)}, "SSDM_HEADER")
+        names = {n["name"] for n in flow["nodes"]}
+        for source, conn in flow["connections"].items():
+            assert source in names and all(
+                d["node"] in names for output in conn["main"] for d in output
+            )
+        assert "telegram" not in json.dumps(flow).lower()

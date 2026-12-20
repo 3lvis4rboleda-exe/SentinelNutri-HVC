@@ -107,7 +107,7 @@ class RetrainModelRequest(BaseModel):
 
 def create_app(database_url: Optional[str] = None, raw_storage_dir: Optional[str] = None) -> FastAPI:
     """Factoría de la aplicación FastAPI con inyección limpia de dependencias."""
-    _, session_factory = create_db_engine_and_session(database_url)
+    db_url, session_factory = create_db_engine_and_session(database_url)
     repo = SqlAlchemyRepository(session_factory)
     scraper_client = EthicalWebScraperClient(raw_storage_dir=raw_storage_dir)
     scraper_orchestrator = MultiSourceScraperOrchestrator(repository=repo, scraper_client=scraper_client)
@@ -436,6 +436,25 @@ def create_app(database_url: Optional[str] = None, raw_storage_dir: Optional[str
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    if os.getenv("SSDM_USERS"):
+        from sentinelnutri.ssdm.api import install
+
+        install(api, db_url)
+
+        @api.middleware("http")
+        async def prioritize_msv(request, call_next):
+            if request.url.path.startswith(("/tools/", "/predict", "/model/retrain", "/hitl/")):
+                from starlette.concurrency import run_in_threadpool
+
+                from sqlalchemy.exc import SQLAlchemyError
+                try:
+                    await run_in_threadpool(api.state.ssdm.priority)
+                except SQLAlchemyError:
+                    # Una avería de la cola SSDM no debe interrumpir el ciclo sanitario.
+                    import logging
+                    logging.getLogger(__name__).warning("Cola SSDM no disponible")
+            return await call_next(request)
 
     return api
 

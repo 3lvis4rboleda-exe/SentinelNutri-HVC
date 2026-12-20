@@ -10,13 +10,17 @@ name: sentinelnutri-eq3
 services:
   api_engine:
     # Imagen que construye docker-compose.equipo2.yml
-    image: sentinelnutri-api_engine:latest
+    image: ${EQ3_API_IMAGE:-sentinelnutri-api_engine:latest}
     pull_policy: never
     container_name: sentinelnutri_eq3_api
     restart: unless-stopped
     environment:
       APP_ENV: development
       SENTINEL_NODE_ID: EQUIPO_3
+      SSDM_USERS: ${SSDM_USERS:-}
+      SSDM_WORKER_KEY: ${SSDM_WORKER_KEY:-}
+      SSDM_WORKER_CIDRS: ${SSDM_WORKER_CIDRS:-172.16.0.0/12}
+      SSDM_DASHBOARD_URL: ${SSDM_DASHBOARD_URL:-http://localhost:8501}
       DATABASE_URL: sqlite:////data/sentinelnutri_eq3.db
       RAW_DATA_DIR: /data/raw
       MODELS_DIR: /data/models

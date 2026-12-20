@@ -169,3 +169,10 @@
 - [x] Preparar el documento de enlaces de acceso para el profesor (`entregables/SentinelNutri_HVC_Enlaces_de_Acceso.docx`).
 - [x] Rediseñar la UX/UI del Dashboard Streamlit (`Equipo 2`, 2026-12-18, `6e0a68e`): página de Inicio, navegación `st.navigation`, gráficos Plotly accesibles, tarjetas KPI simétricas, diseño responsive (móvil/tablet/escritorio), logo SVG y curva ROC real; contenedor reconstruido y verificado en vivo.
 
+
+## Sala 6 SSDM y CATWOE
+
+[Guía de uso, pruebas y despliegue](docs/SALA_6_SSDM.md) · React en sala6/, FastAPI en src/sentinelnutri/ssdm/, migración V4 y once flujos de desarrollo en workflows_n8n/equipo3/.
+
+- [x] Equipo 3 · Ensayo local con 63 productos, escenario pendiente con 62 e importación de once borradores inactivos.
+- [ ] Equipo 2 · Construir la API de pruebas de la rama y validar el ciclo completo con n8n y Ollama.

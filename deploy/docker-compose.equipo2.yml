@@ -40,6 +40,10 @@ services:
         condition: service_healthy
     environment:
       APP_ENV: production
+      SSDM_USERS: ${SSDM_USERS:-}
+      SSDM_WORKER_KEY: ${SSDM_WORKER_KEY:-}
+      SSDM_WORKER_CIDRS: ${SSDM_WORKER_CIDRS:-172.16.0.0/12}
+      SSDM_DASHBOARD_URL: ${SSDM_DASHBOARD_URL:-http://localhost:8501}
       DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-sentinel_user}:${POSTGRES_PASSWORD:-sentinel_pass_2026}@postgres:5432/${POSTGRES_DB:-sentinelnutri_hvc}
       RAW_DATA_DIR: /data/raw
       MODELS_DIR: /data/models
@@ -126,6 +130,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-sentinel_user}:${POSTGRES_PASSWORD:-sentinel_pass_2026}@postgres:5432/${POSTGRES_DB:-sentinelnutri_hvc}
       API_ENGINE_URL: http://api_engine:8000
+      SSDM_PUBLIC_URL: ${SSDM_PUBLIC_URL:-}
       ALGEDONIC_DCI_THRESHOLD: ${ALGEDONIC_DCI_THRESHOLD:-0.25}
     ports:
       - "8501:8501"
