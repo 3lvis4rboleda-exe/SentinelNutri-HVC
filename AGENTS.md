@@ -237,4 +237,6 @@ La API convierte la ruta SQLite en una URL para instalar la Sala 6. La conciliac
 [Guía de uso, pruebas y despliegue](docs/SALA_6_SSDM.md) · React en sala6/, FastAPI en src/sentinelnutri/ssdm/, migración V4 y once flujos de desarrollo en workflows_n8n/equipo3/.
 
 - [x] Equipo 3 · Ensayo local con 63 productos, escenario pendiente con 62 y once flujos SSDM activos en desarrollo.
-- [ ] Equipo 2 · Confirmar el resultado de la simulación integral con n8n y Ollama.
+- [x] Equipo 2 · Simulación integral en n8n con `llama3.2` (2026-12-20): `validated`, 63/63 productos, consenso en la ronda 2. Se detuvo en `revision::1` porque el modelo copiaba el grafo; se corrigió en el PR #4 (`f1f570b`) y se reanudó sin perder avance.
+- [ ] Revisar el contenido antes de presentarlo: la actividad central quedó como «revisar programas de capacitación continuos», que repite otra actividad.
+- [ ] Equipo 2 · Activar la Sala 6 en el stack en vivo (reconstruir la API, configurar `SSDM_USERS` y `SSDM_WORKER_KEY`, importar los once flujos).
